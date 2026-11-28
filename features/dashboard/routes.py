@@ -2,7 +2,7 @@ import sqlite3
 
 from flask import Blueprint, current_app, jsonify
 
-import dashboard
+from features.dashboard import dashboard
 
 
 bp = Blueprint("dashboard", __name__, url_prefix="/api/dashboard")

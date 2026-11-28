@@ -19,7 +19,7 @@ class InventoryTests(unittest.TestCase):
 
         with self.app.app_context():
             connection = get_db()
-            schema = Path(__file__).parent / "sql" / "schema.sql"
+            schema = Path(__file__).resolve().parents[1] / "sql" / "schema.sql"
             connection.executescript(schema.read_text(encoding="utf-8"))
             connection.execute(
                 """

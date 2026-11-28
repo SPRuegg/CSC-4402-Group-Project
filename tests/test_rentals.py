@@ -24,7 +24,7 @@ class RentalTests(unittest.TestCase):
 
         with self.app.app_context():
             connection = get_db()
-            schema = Path(__file__).parent / "sql" / "schema.sql"
+            schema = Path(__file__).resolve().parents[1] / "sql" / "schema.sql"
             connection.executescript(schema.read_text(encoding="utf-8"))
             connection.executescript("""
                 INSERT INTO customer (
@@ -70,7 +70,7 @@ class RentalTests(unittest.TestCase):
         return response.get_json()["rental"]
 
     def pickup(self, rental_id, now):
-        with patch("rentals._utc_now", return_value=now):
+        with patch("features.reservations.rentals._utc_now", return_value=now):
             return self.client.post(f"/api/rentals/{rental_id}/pickup")
 
     def test_rate_snapshot(self):

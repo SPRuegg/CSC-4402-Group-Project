@@ -7,8 +7,8 @@ from werkzeug.exceptions import (
     UnsupportedMediaType,
 )
 
-import categories
-import vehicles
+from features.inventory import categories
+from features.inventory import vehicles
 
 
 bp = Blueprint("inventory", __name__, url_prefix="/api")

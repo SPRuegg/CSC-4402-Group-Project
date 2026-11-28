@@ -21,14 +21,14 @@ class DashboardTests(unittest.TestCase):
         self.client = self.app.test_client()
 
         with self.app.app_context():
-            schema = Path(__file__).parent / "sql" / "schema.sql"
+            schema = Path(__file__).resolve().parents[1] / "sql" / "schema.sql"
             get_db().executescript(schema.read_text(encoding="utf-8"))
 
         # One shared clock for every module that reads the current time.
         self.now = datetime(2030, 1, 10, 12, 0, 0)
         for target in (
-            "dashboard._utc_now", "rentals._utc_now",
-            "billing._utc_now", "maintenance._utc_now",
+            "features.dashboard.dashboard._utc_now", "features.reservations.rentals._utc_now",
+            "features.payments.billing._utc_now", "features.maintenance.maintenance._utc_now",
         ):
             clock = patch(target, side_effect=lambda: self.now)
             clock.start()
@@ -342,7 +342,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_database_error_returns_message(self):
         with patch(
-            "dashboard._active_rentals",
+            "features.dashboard.dashboard._active_rentals",
             side_effect=sqlite3.OperationalError("disk I/O error"),
         ):
             response = self.client.get("/api/dashboard")

@@ -7,7 +7,7 @@ from werkzeug.exceptions import (
     UnsupportedMediaType,
 )
 
-import maintenance
+from features.maintenance import maintenance
 
 
 bp = Blueprint("maintenance", __name__, url_prefix="/api/maintenance")
