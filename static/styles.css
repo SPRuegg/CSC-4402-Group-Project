@@ -661,7 +661,18 @@ body:has(#maintenance-editor[open], #complete-editor[open]) { overflow: hidden; 
 /* Tables show at most four rows (height set in dashboard.js), then scroll
    inside their frame with the header kept in view. */
 /* The gutter is reserved so rows keep the height they were measured at. */
-.dashboard-table { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.dashboard-table {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  /* Continue the fixed header surface through the reserved scrollbar gutter. */
+  background: linear-gradient(to bottom,
+    var(--bg-active) 0 var(--dashboard-header-height, 0px),
+    var(--bg-sidebar) var(--dashboard-header-height, 0px) 100%);
+}
+.dashboard-table::-webkit-scrollbar-track {
+  margin-top: var(--dashboard-header-height, 0px);
+}
 .dashboard-table thead th {
   position: sticky;
   top: 0;

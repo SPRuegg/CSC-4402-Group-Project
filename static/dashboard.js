@@ -101,10 +101,11 @@
     frame.style.maxHeight = '';
     frame.scrollTop = 0;
 
+    const header = frame.querySelector('thead').getBoundingClientRect().height;
+    frame.style.setProperty('--dashboard-header-height', `${Math.ceil(header)}px`);
+
     const rows = [...table.body.rows];
     if (rows.length <= VISIBLE_ROWS) return;
-
-    const header = frame.querySelector('thead').getBoundingClientRect().height;
     const visible = rows.slice(0, VISIBLE_ROWS)
       .reduce((total, row) => total + row.getBoundingClientRect().height, 0);
     const borders = frame.offsetHeight - frame.clientHeight;
