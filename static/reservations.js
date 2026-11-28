@@ -469,16 +469,5 @@
     }
   });
 
-  function showReservations() {
-    section.hidden = window.location.hash !== '#reservations';
-
-    if (!section.hidden) {
-      run(loadData);
-    } else if (editor.open) {
-      editor.close();
-    }
-  }
-
-  window.addEventListener('hashchange', showReservations);
-  showReservations();
+  run(loadData);
 })();

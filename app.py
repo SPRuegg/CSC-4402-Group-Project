@@ -25,7 +25,7 @@ def create_app(test_config=None):
     app.register_blueprint(billing_blueprint)
     @app.get("/")
     def index():
-        return redirect(url_for("static", filename="index.html"))
+        return redirect(url_for("static", filename="dashboard.html"))
 
     return app
 

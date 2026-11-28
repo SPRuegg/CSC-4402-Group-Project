@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inventory | RentalDesk</title>
+  <script>
+    (() => {
+      const saved = localStorage.getItem("theme");
+      const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = saved || (systemDark ? "dark" : "light");
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./ui.js" defer></script>
+  <script src="./inventory.js" defer></script>
+</head>
+<body>
+  <div class="desk">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="./dashboard.html" aria-label="rentaldesk home">Rental<span class="brand-light">Desk</span></a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to dark mode">
+          <img class="theme-icon icon-sun" src="./assets/sun.svg" width="16" height="16" alt="" aria-hidden="true">
+          <img class="theme-icon icon-moon" src="./assets/moon.svg" width="16" height="16" alt="" aria-hidden="true">
+        </button>
+      </div>
+      <nav class="nav" aria-label="Sections">
+        <a class="nav-item" href="./dashboard.html">Dashboard</a>
+        <a class="nav-item" href="./customers.html">Customers</a>
+        <a class="nav-item active" href="./inventory.html" aria-current="page">Inventory</a>
+        <a class="nav-item" href="./maintenance.html">Maintenance</a>
+        <a class="nav-item" href="./payments.html">Payments &amp; Returns</a>
+        <a class="nav-item" href="./reservations.html">Reservations</a>
+      </nav>
+    </aside>
+    <main class="main" aria-label="Selected section">
+      <section id="inventory-section" class="customer-page"
+         aria-labelledby="inventory-heading">
+  <header class="page-heading">
+    <div>
+      <h1 id="inventory-heading">Inventory</h1>
+      <p>Manage vehicle categories, rates, and vehicles.</p>
+    </div>
+    <button id="refresh-inventory" type="button">Refresh</button>
+  </header>
+
+  <p id="inventory-message" role="status" aria-live="polite"></p>
+
+  <div class="page-heading">
+    <h2>Categories</h2>
+    <button id="add-category" type="button" class="primary">
+      Add category
+    </button>
+  </div>
+
+  <nav id="category-pagination" class="customer-pagination" aria-label="Category pages" hidden>
+    <button id="category-prev-page" type="button">Previous</button>
+    <span id="category-page-info"></span>
+    <button id="category-next-page" type="button">Next</button>
+  </nav>
+  <div class="customer-table-wrap">
+    <table class="inventory-table">
+      <caption class="visually-hidden">Vehicle categories</caption>
+      <thead>
+        <tr>
+          <th scope="col">Category</th>
+          <th scope="col">Daily rate</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="category-rows"></tbody>
+    </table>
+  </div>
+
+  <div class="page-heading inventory-vehicle-heading">
+    <h2>Vehicles</h2>
+    <button id="add-vehicle" type="button" class="primary">
+      Add vehicle
+    </button>
+  </div>
+
+  <div class="customer-toolbar">
+    <div class="customer-search-fields">
+      <label><span id="vehicle-search-label">Search vehicles</span><input id="vehicle-search" type="search" placeholder="Make, model, year, VIN, registration, or odometer"></label>
+      <div id="vehicle-extra-filters" inert aria-hidden="true"><div class="filter-grid">
+        <label>Model<input id="vehicle-filter-model" type="search" placeholder="Model"></label>
+        <label>Model year<input id="vehicle-filter-year" type="search" placeholder="Model year"></label>
+        <label>VIN<input id="vehicle-filter-vin" type="search" placeholder="VIN"></label>
+        <label>Registration<input id="vehicle-filter-registration" type="search" placeholder="Registration number"></label>
+        <label>Odometer (km)<input id="vehicle-filter-odometer" type="search" placeholder="Odometer reading"></label>
+      </div></div>
+    </div>
+    <div class="search-actions">
+      <button id="toggle-vehicle-filters" type="button" aria-expanded="false" aria-controls="vehicle-extra-filters">Expand filters</button>
+      <button id="vehicle-match-start" type="button" aria-pressed="false">Match from start</button>
+      <button id="clear-vehicle-filters" type="button">Clear</button>
+    </div>
+    <label class="vehicle-category-filter">Category<select id="vehicle-category-filter"><option value="">All categories</option></select></label>
+  </div>
+  <p id="vehicle-search-status" role="status" aria-live="polite"></p>
+
+  <nav id="vehicle-pagination" class="customer-pagination" aria-label="Vehicle pages" hidden>
+    <button id="vehicle-prev-page" type="button">Previous</button>
+    <span id="vehicle-page-info"></span>
+    <button id="vehicle-next-page" type="button">Next</button>
+  </nav>
+  <div class="customer-table-wrap">
+    <table class="inventory-table">
+      <caption class="visually-hidden">Vehicle records</caption>
+      <thead>
+        <tr>
+          <th scope="col">Vehicle</th>
+          <th scope="col">Category</th>
+          <th scope="col">VIN</th>
+          <th scope="col">Registration</th>
+          <th scope="col">Odometer (km)</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="vehicle-rows"></tbody>
+    </table>
+  </div>
+
+  <dialog id="category-editor" class="inventory-dialog"
+          aria-labelledby="category-editor-heading">
+    <h2 id="category-editor-heading">Add category</h2>
+    <form id="category-form">
+      <div class="customer-fields">
+        <label>
+          Category name
+          <input name="category_name" required>
+        </label>
+        <label>
+          Daily rate ($)
+          <input name="daily_rate" type="text" inputmode="decimal"
+                 placeholder="45.00" required>
+        </label>
+      </div>
+      <p id="category-form-error" role="alert"></p>
+      <div class="form-actions">
+        <button type="submit" class="primary">Save category</button>
+        <button type="button" id="cancel-category">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="vehicle-editor" class="inventory-dialog"
+          aria-labelledby="vehicle-editor-heading">
+    <h2 id="vehicle-editor-heading">Add vehicle</h2>
+    <form id="vehicle-form">
+      <div class="customer-fields">
+        <label>
+          Category
+          <select name="category_id" required></select>
+        </label>
+        <label>
+          VIN
+          <input name="vin" required>
+        </label>
+        <label>
+          Registration number
+          <input name="registration_no" required>
+        </label>
+        <label>
+          Make
+          <input name="make" required>
+        </label>
+        <label>
+          Model
+          <input name="model" required>
+        </label>
+        <label>
+          Model year
+          <input name="model_year" type="number"
+                 min="1980" max="2100" step="1" required>
+        </label>
+        <label>
+          Odometer (km)
+          <input name="odometer_km" type="number"
+                 min="0" step="1" required>
+        </label>
+      </div>
+      <p id="vehicle-form-error" role="alert"></p>
+      <div class="form-actions">
+        <button type="submit" class="primary">Save vehicle</button>
+        <button type="button" id="cancel-vehicle">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="availability-editor" class="inventory-dialog"
+          aria-labelledby="availability-heading">
+    <h2 id="availability-heading">Check availability</h2>
+    <p>Enter pickup and due times in UTC.</p>
+    <form id="availability-form">
+      <div class="customer-fields">
+        <label>
+          Pickup time (UTC)
+          <input name="pickup_at" type="datetime-local"
+                 step="1" required>
+        </label>
+        <label>
+          Due time (UTC)
+          <input name="due_at" type="datetime-local"
+                 step="1" required>
+        </label>
+      </div>
+      <p id="availability-result" role="status"
+         aria-live="polite"></p>
+      <div class="form-actions">
+        <button type="submit" class="primary">Check</button>
+        <button type="button" id="close-availability">Close</button>
+      </div>
+    </form>
+  </dialog>
+</section>
+    </main>
+  </div>
+</body>
+</html>
