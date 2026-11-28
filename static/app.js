@@ -251,24 +251,11 @@ async function deleteCustomer(customer) {
   }
 }
 
-function showSection() {
-  const hash = window.location.hash || '#dashboard';
-  document.querySelectorAll('.nav-item').forEach(tab => {
-    const active = tab.getAttribute('href') === hash;
-    tab.classList.toggle('active', active);
-    if (active) tab.setAttribute('aria-current', 'page');
-    else tab.removeAttribute('aria-current');
-  });
-  section.hidden = hash !== '#customers';
-  if (!section.hidden) loadCustomers();
-}
-
 addButton.addEventListener('click', () => openEditor());
 document.querySelector('#cancel-customer').addEventListener('click', closeEditor);
 refreshButton.addEventListener('click', loadCustomers);
 search.addEventListener('input', resetSearchPage);
-window.addEventListener('hashchange', showSection);
-showSection();
+loadCustomers();
 
 filterToggle.addEventListener('click', () => {
   if (filtersExpanded) {

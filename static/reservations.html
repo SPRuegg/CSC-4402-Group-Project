@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reservations | RentalDesk</title>
+  <script>
+    (() => {
+      const saved = localStorage.getItem("theme");
+      const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = saved || (systemDark ? "dark" : "light");
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./ui.js" defer></script>
+  <script src="./reservations.js" defer></script>
+</head>
+<body>
+  <div class="desk">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="./dashboard.html" aria-label="rentaldesk home">Rental<span class="brand-light">Desk</span></a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to dark mode">
+          <img class="theme-icon icon-sun" src="./assets/sun.svg" width="16" height="16" alt="" aria-hidden="true">
+          <img class="theme-icon icon-moon" src="./assets/moon.svg" width="16" height="16" alt="" aria-hidden="true">
+        </button>
+      </div>
+      <nav class="nav" aria-label="Sections">
+        <a class="nav-item" href="./dashboard.html">Dashboard</a>
+        <a class="nav-item" href="./customers.html">Customers</a>
+        <a class="nav-item" href="./inventory.html">Inventory</a>
+        <a class="nav-item" href="./maintenance.html">Maintenance</a>
+        <a class="nav-item" href="./payments.html">Payments &amp; Returns</a>
+        <a class="nav-item active" href="./reservations.html" aria-current="page">Reservations</a>
+      </nav>
+    </aside>
+    <main class="main" aria-label="Selected section">
+      <section id="reservations-section" class="customer-page"
+         aria-labelledby="reservations-heading">
+  <header class="page-heading">
+    <div>
+      <h1 id="reservations-heading">Reservations</h1>
+      <p>Reserve vehicles, manage bookings, and record pickup.</p>
+    </div>
+    <div class="form-actions">
+      <button id="refresh-reservations" type="button">Refresh</button>
+      <button id="add-reservation" type="button" class="primary">
+        New reservation
+      </button>
+    </div>
+  </header>
+
+  <p id="reservation-message" role="status" aria-live="polite"></p>
+
+  <div class="customer-toolbar">
+    <div class="customer-search-fields">
+      <label><span id="reservation-search-label">Search reservations</span>
+        <input id="reservation-search" type="search" placeholder="Rental ID, customer, vehicle, or registration">
+      </label>
+      <div id="reservation-extra-filters" inert aria-hidden="true"><div class="filter-grid">
+        <label>Customer<input id="reservation-filter-customer" type="search" placeholder="Customer name"></label>
+        <label>Vehicle<input id="reservation-filter-vehicle" type="search" placeholder="Year, make, or model"></label>
+        <label>Registration<input id="reservation-filter-registration" type="search" placeholder="Registration number"></label>
+      </div></div>
+    </div>
+    <div class="search-actions">
+      <button id="toggle-reservation-filters" type="button" aria-expanded="false" aria-controls="reservation-extra-filters">Expand filters</button>
+      <button id="reservation-match-start" type="button" aria-pressed="false" title="Match the beginning of each field">Match from start</button>
+      <button id="clear-reservation-filters" type="button">Clear</button>
+    </div>
+    <label class="reservation-status-filter">
+      Status
+      <select id="reservation-status">
+        <option value="">All statuses</option>
+        <option value="reserved">Reserved</option>
+        <option value="active">Active</option>
+        <option value="completed">Completed</option>
+        <option value="cancelled">Cancelled</option>
+      </select>
+    </label>
+  </div>
+
+  <p id="reservation-list-status" role="status" aria-live="polite"></p>
+
+  <nav id="reservation-pagination" class="customer-pagination"
+       aria-label="Reservation pages" hidden>
+    <button id="reservation-prev-page" type="button">Previous</button>
+    <span id="reservation-page-info"></span>
+    <button id="reservation-next-page" type="button">Next</button>
+  </nav>
+
+  <div class="customer-table-wrap">
+    <table class="inventory-table">
+      <caption class="visually-hidden">Rental reservations</caption>
+      <thead>
+        <tr>
+          <th scope="col">ID</th>
+          <th scope="col">Customer</th>
+          <th scope="col">Vehicle</th>
+          <th scope="col">Pickup (UTC)</th>
+          <th scope="col">Due (UTC)</th>
+          <th scope="col">Agreed daily rate</th>
+          <th scope="col">Status</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="reservation-rows"></tbody>
+    </table>
+  </div>
+
+  <dialog id="reservation-editor" class="inventory-dialog"
+          aria-labelledby="reservation-editor-heading">
+    <h2 id="reservation-editor-heading">New reservation</h2>
+
+    <form id="reservation-form">
+      <div class="customer-fields">
+        <label>
+          Customer
+          <select name="customer_id" required></select>
+        </label>
+
+        <label>
+          Vehicle
+          <select name="vehicle_id" required></select>
+        </label>
+
+        <label>
+          Pickup time (UTC)
+          <input name="pickup_at" type="datetime-local"
+                 step="1" required>
+        </label>
+
+        <label>
+          Due time (UTC)
+          <input name="due_at" type="datetime-local"
+                 step="1" required>
+        </label>
+
+        <label id="reservation-rate-field" hidden>
+          Agreed daily rate ($)
+          <input name="agreed_rate" type="text"
+                 inputmode="decimal" placeholder="45.00">
+        </label>
+      </div>
+
+      <p id="reservation-rate-note"></p>
+      <p>Enter all times in UTC. Availability is checked when saving.</p>
+      <p id="reservation-form-error" role="alert"></p>
+
+      <div class="form-actions">
+        <button type="submit" class="primary">Save reservation</button>
+        <button type="button" id="cancel-reservation-editor">
+          Close
+        </button>
+      </div>
+    </form>
+  </dialog>
+</section>
+    </main>
+  </div>
+</body>
+</html>
