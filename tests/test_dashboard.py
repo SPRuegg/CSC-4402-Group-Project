@@ -21,7 +21,7 @@ class DashboardTests(unittest.TestCase):
         self.client = self.app.test_client()
 
         with self.app.app_context():
-            schema = Path(__file__).parent / "sql" / "schema.sql"
+            schema = Path(__file__).resolve().parents[1] / "sql" / "schema.sql"
             get_db().executescript(schema.read_text(encoding="utf-8"))
 
         # One shared clock for every module that reads the current time.

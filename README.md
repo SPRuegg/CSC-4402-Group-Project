@@ -75,3 +75,14 @@ DATABASE_PATH=instance/practice.sqlite3 python app.py
 ```
 
 Starting Flask alone does not initialize the database schema.
+
+## Running tests
+
+From the repository root, with the project environment activated:
+
+```bash
+python -m unittest discover -v
+```
+
+Tests are grouped in `tests/`. To run a single module, use, for example,
+`python -m unittest tests.test_inventory -v`. Tests create temporary databases.
