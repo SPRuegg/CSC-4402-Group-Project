@@ -3,7 +3,7 @@ import sqlite3
 from flask import Blueprint, current_app, jsonify, request
 from werkzeug.exceptions import BadRequest, RequestEntityTooLarge, UnsupportedMediaType
 
-import customers
+from features.customers import customers
 
 
 bp = Blueprint("customers", __name__, url_prefix="/api/customers")

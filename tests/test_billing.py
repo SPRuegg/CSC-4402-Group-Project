@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from app import create_app
 from db import get_db
-import billing
+from features.payments import billing
 
 
 class BillingTests(unittest.TestCase):
@@ -23,7 +23,7 @@ class BillingTests(unittest.TestCase):
         self.client = self.app.test_client()
 
         clock = patch(
-            "billing._utc_now",
+            "features.payments.billing._utc_now",
             return_value=datetime(2030, 1, 10, 12, 0, 0),
         )
         clock.start()
@@ -31,7 +31,7 @@ class BillingTests(unittest.TestCase):
 
         with self.app.app_context():
             connection = get_db()
-            schema = Path(__file__).parent / "sql" / "schema.sql"
+            schema = Path(__file__).resolve().parents[1] / "sql" / "schema.sql"
             connection.executescript(schema.read_text(encoding="utf-8"))
             connection.executescript("""
                 INSERT INTO customer (
