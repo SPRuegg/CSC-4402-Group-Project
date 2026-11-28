@@ -49,6 +49,7 @@
 
   const details = find('billing-details');
   const statementDialog = find('billing-statement');
+  const returnEditor = find('return-editor');
   const message = find('billing-message');
   const paymentForm = find('payment-form');
   const paymentEditor = find('payment-editor');
@@ -139,6 +140,9 @@
   }
 
   function updateControls() {
+    section.querySelectorAll('[data-rental-action]').forEach(button => {
+      button.disabled = busy || (button.dataset.rentalAction !== 'statement' && button.dataset.rentalStatus !== 'active');
+    });
     updatePagination();
     const active = statement?.rental.status === 'active';
     const returned = Boolean(statement?.rental.returned_at);
@@ -170,8 +174,10 @@
     try {
       await action();
     } catch (error) {
-      const target = errorTarget === message && statementDialog.open
-        ? find('billing-statement-message') : errorTarget;
+      const target = errorTarget === message && returnEditor.open
+        ? find('return-action-message')
+        : errorTarget === message && statementDialog.open
+          ? find('billing-statement-message') : errorTarget;
       target.textContent = error.message;
     } finally {
       setBusy(false);
@@ -345,18 +351,41 @@
         row.append(cell);
       }
       const actions = document.createElement('td');
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.disabled = busy;
-      button.textContent = 'View statement';
-      button.setAttribute('aria-label', `View statement for rental ${rental.rental_id}`);
-      button.addEventListener('click', () => run(async () => {
-        await loadStatement(rental.rental_id);
-        find('billing-statement-message').textContent = '';
-        statementDialog.showModal();
-        find('billing-rental-heading').focus();
-      }));
-      actions.append(button);
+      actions.className = 'billing-row-actions';
+      for (const [label, action] of [['Record payment', 'payment'], ['Record return', 'return'], ['View statement', 'statement']]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.dataset.rentalAction = action;
+        button.dataset.rentalStatus = rental.status;
+        button.disabled = busy || (action !== 'statement' && rental.status !== 'active');
+        button.setAttribute('aria-label', `${label} for rental ${rental.rental_id}`);
+        button.addEventListener('click', async () => {
+          if (busy) return;
+          let loaded = false;
+          await run(async () => {
+            await loadStatement(rental.rental_id);
+            loaded = true;
+          });
+          if (!loaded) return;
+          if (action === 'payment') {
+            if (statement.balance_cents <= 0) {
+              message.textContent = 'This rental has no outstanding balance.';
+              return;
+            }
+            openPayment();
+          } else if (action === 'return') {
+            find('return-rental-info').textContent = `Rental #${currentId} · ${rental.customer_name} · ${rental.registration_no}`;
+            find('return-action-message').textContent = '';
+            returnEditor.showModal();
+          } else {
+            find('billing-statement-message').textContent = '';
+            statementDialog.showModal();
+            find('billing-rental-heading').focus();
+          }
+        });
+        actions.append(button);
+      }
       row.append(actions);
       rentalRows.append(row);
     }
@@ -469,6 +498,7 @@
 
   async function refreshAfterSave(text) {
     message.textContent = text;
+    if (returnEditor.open) find('return-action-message').textContent = text;
 
     try {
       await loadPage();
@@ -601,6 +631,13 @@
       const result = await api(`/${currentId}/complete`, { method: 'POST' });
       await refreshAfterSave(result.message);
     });
+  });
+
+  find('close-return-editor').addEventListener('click', () => {
+    if (!busy) returnEditor.close();
+  });
+  returnEditor.addEventListener('cancel', event => {
+    if (busy) event.preventDefault();
   });
 
   find('close-billing-statement').addEventListener('click', () => {

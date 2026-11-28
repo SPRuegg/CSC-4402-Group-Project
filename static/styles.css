@@ -520,3 +520,6 @@ body:has(#billing-statement[open]) { overflow: hidden; }
 #billing-section .billing-status-filter { flex: 0 1 180px; }
 
 #inventory-section .vehicle-category-filter { flex: 0 1 180px; }
+
+.billing-row-actions button { display: block; margin-bottom: 6px; white-space: nowrap; }
+body:has(#return-editor[open], #payment-editor[open]) { overflow: hidden; }
