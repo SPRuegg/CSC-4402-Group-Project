@@ -14,8 +14,10 @@
   const extraFilters = find('maintenance-extra-filters');
   const filterToggle = find('toggle-maintenance-filters');
   const matchStartToggle = find('maintenance-match-start');
-  const filterNames = ['id', 'vehicle', 'registration', 'service'];
-  const filterInputs = ['vehicle', 'registration', 'service']
+  // "any" keeps the meaning of a plain, all-field search while expanded.
+  const filterNames = ['id', 'any', 'vehicle', 'registration', 'service'];
+  const ANY = filterNames.indexOf('any');
+  const filterInputs = filterNames.slice(1)
     .map(name => find(`maintenance-filter-${name}`));
   let filtersExpanded = false;
   let matchFromStart = false;
@@ -33,9 +35,9 @@
   const completeField = name => completeForm.elements.namedItem(name);
 
   function readNamedFilters(text) {
-    if (!text.trim()) return ['', '', '', ''];
-    const values = ['', '', '', ''];
-    const pattern = /\s*(id|vehicle|registration|service)\s*:\s*("(?:\\.|[^"\\])*")\s*(,|$)/giy;
+    if (!text.trim()) return filterNames.map(() => '');
+    const values = filterNames.map(() => '');
+    const pattern = /\s*(id|any|vehicle|registration|service)\s*:\s*("(?:\\.|[^"\\])*")\s*(,|$)/giy;
     let position = 0;
     while (position < text.length) {
       pattern.lastIndex = position;
@@ -195,18 +197,25 @@
       if (statusFilter.value === 'completed' && !finished) return false;
 
       const vehicleParts = [String(record.model_year), record.make, record.model];
-      const values = [String(record.maintenance_id), vehicleParts.join(' '),
-        record.registration_no, record.service_type];
+      const vehicle = vehicleParts.join(' ');
+      const allFields = [String(record.maintenance_id), vehicle,
+        record.registration_no, record.service_type, ...vehicleParts];
+      const candidates = [
+        [String(record.maintenance_id)],
+        allFields,
+        [vehicle, ...vehicleParts],
+        [record.registration_no],
+        [record.service_type],
+      ];
 
       if (activeFilters === null) {
-        return [...values, ...vehicleParts].some(value => matchesSearch(value, query));
+        return allFields.some(value => matchesSearch(value, query));
       }
 
       return activeFilters.every((value, index) => {
         const criterion = value.trim().toLowerCase();
         if (!criterion) return true;
-        const candidates = index === 1 ? [values[index], ...vehicleParts] : [values[index]];
-        return candidates.some(candidate => matchesSearch(candidate, criterion));
+        return candidates[index].some(candidate => matchesSearch(candidate, criterion));
       });
     });
 
@@ -454,14 +463,19 @@
   filterInputs.forEach(input => input.addEventListener('input', resetSearchPage));
   filterToggle.addEventListener('click', () => {
     if (filtersExpanded) {
-      search.value = [search.value, ...filterInputs.map(input => input.value)]
-        .map((value, index) => value.trim()
-          ? `${filterNames[index]}: ${JSON.stringify(value.trim())}` : '')
+      const values = [search.value, ...filterInputs.map(input => input.value)]
+        .map(value => value.trim());
+      const onlyAny = values.every((value, index) => index === ANY || !value);
+      // An all-field criterion on its own collapses back to a plain search.
+      search.value = onlyAny ? values[ANY] : values
+        .map((value, index) => value
+          ? `${filterNames[index]}: ${JSON.stringify(value)}` : '')
         .filter(Boolean).join(', ');
     } else {
       const parsed = readNamedFilters(search.value);
-      // Preserve a plain, all-field search as a named vehicle criterion when expanding.
-      const values = parsed ?? ['', search.value, '', ''];
+      const values = parsed ?? filterNames.map(() => '');
+      // A plain search keeps its all-field meaning as the Any field criterion.
+      if (parsed === null) values[ANY] = search.value;
       [search, ...filterInputs].forEach((input, index) => { input.value = values[index]; });
     }
     filtersExpanded = !filtersExpanded;

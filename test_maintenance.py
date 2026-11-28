@@ -235,6 +235,136 @@ class MaintenanceTests(unittest.TestCase):
         )
         self.started(started_at="2030-01-09 12:00:00")
 
+    def open_job(self, started_at):
+        """Insert an unfinished job directly, bypassing start validation."""
+        self.write(
+            """
+            INSERT INTO maintenance (
+                vehicle_id, service_type, started_at, cost_cents
+            ) VALUES (1, 'Inspection', ?, 0)
+            """,
+            (started_at,),
+        )
+        with self.app.app_context():
+            return get_db().execute(
+                "SELECT MAX(maintenance_id) FROM maintenance"
+            ).fetchone()[0]
+
+    def snapshot(self):
+        with self.app.app_context():
+            return [
+                tuple(row) for row in get_db().execute(
+                    "SELECT * FROM maintenance ORDER BY maintenance_id"
+                )
+            ]
+
+    def test_backdated_start_before_completed_rental_rejected(self):
+        # Reported case: a job from Jan 7 would cover a Jan 8-9 rental.
+        self.add_rental(
+            "completed", "2030-01-08 10:00:00", "2030-01-09 10:00:00",
+            returned="2030-01-09 10:00:00",
+        )
+        for started_at in (
+            "2030-01-07 10:00:00",   # before the rental
+            "2030-01-08 10:00:00",   # exactly at pickup
+            "2030-01-09 09:59:59",   # one second before return
+        ):
+            with self.subTest(started_at):
+                response = self.start(started_at=started_at)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("rental #", response.get_json()["error"])
+        self.assertEqual(self.count(), 0)
+
+        # Starting exactly at the return touches, but does not overlap.
+        self.started(started_at="2030-01-09 10:00:00")
+
+    def test_backdated_start_before_completed_maintenance_rejected(self):
+        old = self.started(started_at="2030-01-08 10:00:00")
+        self.complete(
+            old["maintenance_id"], completed_at="2030-01-09 10:00:00"
+        )
+        before = self.snapshot()
+
+        response = self.start(started_at="2030-01-07 10:00:00")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(
+            f"record #{old['maintenance_id']}", response.get_json()["error"]
+        )
+        self.assertEqual(self.snapshot(), before)
+
+        self.started(started_at="2030-01-09 10:00:00")
+
+    def test_completion_interval_cannot_cover_rental(self):
+        job_id = self.open_job("2030-01-07 10:00:00")
+        self.add_rental(
+            "completed", "2030-01-08 10:00:00", "2030-01-09 10:00:00",
+            returned="2030-01-09 10:00:00",
+        )
+        before = self.snapshot()
+
+        for completed_at in ("2030-01-10 10:00:00", "2030-01-08 10:00:01"):
+            with self.subTest(completed_at):
+                response = self.complete(
+                    job_id, completed_at=completed_at, cost_cents=999
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("rental #", response.get_json()["error"])
+                self.assertEqual(self.snapshot(), before)
+
+        # Finishing exactly at the next pickup is adjacent, not overlapping.
+        response = self.complete(job_id, completed_at="2030-01-08 10:00:00")
+        self.assertEqual(response.status_code, 200, response.get_json())
+
+    def test_completion_interval_cannot_cover_active_rental(self):
+        job_id = self.open_job("2030-01-07 10:00:00")
+        self.add_rental(
+            "active", "2030-01-08 10:00:00", "2030-01-12 10:00:00"
+        )
+        response = self.complete(job_id, completed_at="2030-01-09 10:00:00")
+        self.assertEqual(response.status_code, 400)
+        self.assertIsNone(
+            self.client.get(f"/api/maintenance/{job_id}")
+            .get_json()["maintenance"]["completed_at"]
+        )
+
+    def test_completion_interval_cannot_cover_other_maintenance(self):
+        self.write("""
+            INSERT INTO maintenance (
+                vehicle_id, service_type, started_at, completed_at, cost_cents
+            ) VALUES (1, 'Detailing', '2030-01-08 10:00:00',
+                      '2030-01-09 10:00:00', 0)
+        """)
+        job_id = self.open_job("2030-01-07 10:00:00")
+        before = self.snapshot()
+
+        response = self.complete(job_id, completed_at="2030-01-10 10:00:00")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("maintenance record #", response.get_json()["error"])
+        self.assertEqual(self.snapshot(), before)
+
+        response = self.complete(job_id, completed_at="2030-01-08 10:00:00")
+        self.assertEqual(response.status_code, 200, response.get_json())
+
+    def test_other_vehicles_and_reservations_do_not_conflict(self):
+        self.write("""
+            INSERT INTO rental (
+                customer_id, vehicle_id, pickup_at, due_at, returned_at,
+                agreed_daily_rate_cents, status
+            ) VALUES (1, 2, '2030-01-08 10:00:00', '2030-01-09 10:00:00',
+                      '2030-01-09 10:00:00', 5000, 'completed')
+        """)
+        self.add_rental(
+            "reserved", "2030-01-08 10:00:00", "2030-01-09 10:00:00"
+        )
+        self.add_rental(
+            "cancelled", "2030-01-08 10:00:00", "2030-01-09 10:00:00"
+        )
+        record = self.started(started_at="2030-01-07 10:00:00")
+        response = self.complete(
+            record["maintenance_id"], completed_at="2030-01-10 10:00:00"
+        )
+        self.assertEqual(response.status_code, 200, response.get_json())
+
     def test_second_unfinished_job_rejected(self):
         first = self.started()
         response = self.start(started_at="2030-01-10 10:00:00")

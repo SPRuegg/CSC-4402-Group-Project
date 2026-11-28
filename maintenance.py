@@ -195,25 +195,6 @@ def _check_vehicle_free(connection, vehicle_id, started_at):
             "and the rental is completed."
         )
 
-    # A backdated start cannot fall inside a period the car was rented.
-    overlap = connection.execute(
-        """
-        SELECT rental_id FROM rental
-        WHERE vehicle_id = ?
-          AND status = 'completed'
-          AND pickup_at <= ?
-          AND returned_at > ?
-        LIMIT 1
-        """,
-        (vehicle_id, started_at, started_at),
-    ).fetchone()
-
-    if overlap is not None:
-        raise MaintenanceValidationError(
-            "The start time falls within completed rental "
-            f"#{overlap['rental_id']}. Choose a time after its return."
-        )
-
     unfinished = connection.execute(
         """
         SELECT maintenance_id FROM maintenance
@@ -230,21 +211,73 @@ def _check_vehicle_free(connection, vehicle_id, started_at):
             "Complete it before starting another job."
         )
 
-    earlier = connection.execute(
+    # Until it is completed, a new job occupies the vehicle from its
+    # start onward, so check that whole open-ended interval.
+    _check_interval(connection, vehicle_id, started_at, None)
+
+
+def _check_interval(
+    connection, vehicle_id, start, end, exclude_maintenance_id=None
+):
+    """Reject a maintenance interval that overlaps rental or maintenance use.
+
+    The interval is [start, end), with end None meaning still unfinished.
+    Intervals that only touch at a boundary do not overlap.
+    """
+    period = (
+        f"{start} to {end}" if end is not None
+        else f"starting {start} (unfinished)"
+    )
+
+    # Picked-up rentals occupy the vehicle from pickup until return;
+    # an active rental without a return occupies it indefinitely.
+    rental = connection.execute(
         """
-        SELECT maintenance_id FROM maintenance
+        SELECT rental_id, pickup_at, returned_at
+        FROM rental
         WHERE vehicle_id = ?
-          AND started_at <= ?
-          AND completed_at > ?
+          AND status IN ('active', 'completed')
+          AND (? IS NULL OR pickup_at < ?)
+          AND (returned_at IS NULL OR returned_at > ?)
+        ORDER BY pickup_at, rental_id
         LIMIT 1
         """,
-        (vehicle_id, started_at, started_at),
+        (vehicle_id, end, end, start),
     ).fetchone()
 
-    if earlier is not None:
+    if rental is not None:
+        rental_end = rental["returned_at"] or "not yet returned"
         raise MaintenanceValidationError(
-            "The start time overlaps completed maintenance record "
-            f"#{earlier['maintenance_id']}."
+            f"Maintenance {period} overlaps rental #{rental['rental_id']} "
+            f"({rental['pickup_at']} to {rental_end}). "
+            "Maintenance must start at or after the vehicle's return "
+            "and finish at or before its next pickup."
+        )
+
+    job = connection.execute(
+        """
+        SELECT maintenance_id, started_at, completed_at
+        FROM maintenance
+        WHERE vehicle_id = ?
+          AND (? IS NULL OR maintenance_id != ?)
+          AND (? IS NULL OR started_at < ?)
+          AND (completed_at IS NULL OR completed_at > ?)
+        ORDER BY started_at, maintenance_id
+        LIMIT 1
+        """,
+        (
+            vehicle_id,
+            exclude_maintenance_id, exclude_maintenance_id,
+            end, end,
+            start,
+        ),
+    ).fetchone()
+
+    if job is not None:
+        job_end = job["completed_at"] or "unfinished"
+        raise MaintenanceValidationError(
+            f"Maintenance {period} overlaps maintenance record "
+            f"#{job['maintenance_id']} ({job['started_at']} to {job_end})."
         )
 
 
@@ -310,6 +343,15 @@ def complete_maintenance(maintenance_id, data):
             raise MaintenanceValidationError(
                 "Completion time cannot be before the start time."
             )
+
+        # Recheck the now-closed interval inside this transaction.
+        _check_interval(
+            connection,
+            record["vehicle_id"],
+            record["started_at"],
+            data["completed_at"],
+            exclude_maintenance_id=maintenance_id,
+        )
 
         if not has_cost:
             cost = record["cost_cents"]
