@@ -81,9 +81,14 @@ a {
 }
 
 .sidebar {
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: 100dvh;
+    overflow-y: auto;
     width: 246px;
     flex: 0 0 246px;
-    min-height: 100vh;
+    min-height: 0;
     background: var(--bg-sidebar);
     border-right: 1px solid var(--border-subtle);
     display: flex;
@@ -238,8 +243,8 @@ a {
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 800px) {
   .desk { flex-direction: column; }
-  .sidebar { width: 100%; flex: none; min-height: auto; padding: 16px; border-right: 0; border-bottom: 1px solid var(--border-subtle); }
-  .nav { display: flex; overflow-x: auto; margin-top: 16px; }
+  .sidebar { width: 100%; flex: none; height: auto; max-height: 100dvh; min-height: auto; z-index: 10; padding: 16px; border-right: 0; border-bottom: 1px solid var(--border-subtle); }
+  .nav { display: flex; flex-wrap: wrap; margin-top: 16px; }
   .nav-item { flex-shrink: 0; }
   .customer-page { padding: 24px 16px; }
   .page-heading { align-items: start; flex-wrap: wrap; }
@@ -779,4 +784,10 @@ body:has(#maintenance-editor[open], #complete-editor[open]) { overflow: hidden; 
 @media (max-width: 520px) {
   .dashboard-ring-body { flex-direction: column; align-items: center; }
   .dashboard-legend { width: 100%; }
+}
+
+@media (min-width: 801px) and (max-height: 520px) {
+  .sidebar { padding-top: 12px; padding-bottom: 12px; }
+  .nav { margin-top: 16px; }
+  .nav-item { min-height: 32px; }
 }
