@@ -54,6 +54,11 @@
     </button>
   </div>
 
+  <nav id="category-pagination" class="customer-pagination" aria-label="Category pages" hidden>
+    <button id="category-prev-page" type="button">Previous</button>
+    <span id="category-page-info"></span>
+    <button id="category-next-page" type="button">Next</button>
+  </nav>
   <div class="customer-table-wrap">
     <table class="inventory-table">
       <caption class="visually-hidden">Vehicle categories</caption>
@@ -75,6 +80,31 @@
     </button>
   </div>
 
+  <div class="customer-toolbar">
+    <div class="customer-search-fields">
+      <label><span id="vehicle-search-label">Search vehicles</span><input id="vehicle-search" type="search" placeholder="Make, model, year, VIN, registration, or odometer"></label>
+      <div id="vehicle-extra-filters" inert aria-hidden="true"><div class="filter-grid">
+        <label>Model<input id="vehicle-filter-model" type="search" placeholder="Model"></label>
+        <label>Model year<input id="vehicle-filter-year" type="search" placeholder="Model year"></label>
+        <label>VIN<input id="vehicle-filter-vin" type="search" placeholder="VIN"></label>
+        <label>Registration<input id="vehicle-filter-registration" type="search" placeholder="Registration number"></label>
+        <label>Odometer (km)<input id="vehicle-filter-odometer" type="search" placeholder="Odometer reading"></label>
+      </div></div>
+    </div>
+    <div class="search-actions">
+      <button id="toggle-vehicle-filters" type="button" aria-expanded="false" aria-controls="vehicle-extra-filters">Expand filters</button>
+      <button id="vehicle-match-start" type="button" aria-pressed="false">Match from start</button>
+      <button id="clear-vehicle-filters" type="button">Clear</button>
+    </div>
+    <label class="vehicle-category-filter">Category<select id="vehicle-category-filter"><option value="">All categories</option></select></label>
+  </div>
+  <p id="vehicle-search-status" role="status" aria-live="polite"></p>
+
+  <nav id="vehicle-pagination" class="customer-pagination" aria-label="Vehicle pages" hidden>
+    <button id="vehicle-prev-page" type="button">Previous</button>
+    <span id="vehicle-page-info"></span>
+    <button id="vehicle-next-page" type="button">Next</button>
+  </nav>
   <div class="customer-table-wrap">
     <table class="inventory-table">
       <caption class="visually-hidden">Vehicle records</caption>

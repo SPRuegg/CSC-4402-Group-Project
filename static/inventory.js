@@ -6,12 +6,115 @@
   const vehicleForm = find('vehicle-form');
   const availabilityForm = find('availability-form');
 
+  const search = find('vehicle-search');
+  const categoryFilter = find('vehicle-category-filter');
+  const extraFilters = find('vehicle-extra-filters');
+  const filterToggle = find('toggle-vehicle-filters');
+  const matchToggle = find('vehicle-match-start');
+  const filterNames = ['make', 'model', 'year', 'vin', 'registration', 'odometer'];
+  const filterInputs = filterNames.slice(1).map(name => find(`vehicle-filter-${name}`));
+  let filtersExpanded = false;
+  let matchFromStart = false;
+
+  function readFilters(text) {
+    if (!text.trim()) return filterNames.map(() => '');
+    const values = filterNames.map(() => '');
+    const pattern = /\s*(make|model|year|vin|registration|odometer)\s*:\s*("(?:\\.|[^"\\])*")\s*(,|$)/giy;
+    let position = 0;
+    while (position < text.length) {
+      pattern.lastIndex = position;
+      const match = pattern.exec(text);
+      if (!match) return null;
+      try { values[filterNames.indexOf(match[1].toLowerCase())] = JSON.parse(match[2]); }
+      catch { return null; }
+      position = pattern.lastIndex;
+      if (match[3] === ',' && !text.slice(position).trim()) return null;
+    }
+    return values;
+  }
+
+  function matches(value, query) {
+    const text = String(value).toLowerCase();
+    return matchFromStart ? text.startsWith(query) : text.includes(query);
+  }
+
+  function filteredVehicles() {
+    const criteria = filtersExpanded ? [search.value, ...filterInputs.map(input => input.value)] : readFilters(search.value);
+    return vehicleRecords.filter(vehicle => {
+      if (categoryFilter.value && String(vehicle.category_id) !== categoryFilter.value) return false;
+      const values = [vehicle.make, vehicle.model, vehicle.model_year, vehicle.vin, vehicle.registration_no, vehicle.odometer_km];
+      if (criteria === null) return values.some(value => matches(value, search.value.trim().toLowerCase()));
+      return criteria.every((query, index) => matches(values[index], query.trim().toLowerCase()));
+    });
+  }
+
+  function resetVehiclePage() { vehiclePage = 1; render(); }
+  search.addEventListener('input', resetVehiclePage);
+  filterInputs.forEach(input => input.addEventListener('input', resetVehiclePage));
+  categoryFilter.addEventListener('change', resetVehiclePage);
+  filterToggle.addEventListener('click', () => {
+    if (filtersExpanded) {
+      search.value = [search.value, ...filterInputs.map(input => input.value)]
+        .map((value, index) => value.trim() ? `${filterNames[index]}: ${JSON.stringify(value.trim())}` : '')
+        .filter(Boolean).join(', ');
+    } else {
+      const values = readFilters(search.value) ?? [search.value, '', '', '', '', ''];
+      [search, ...filterInputs].forEach((input, index) => { input.value = values[index]; });
+    }
+    filtersExpanded = !filtersExpanded;
+    extraFilters.classList.toggle('expanded', filtersExpanded);
+    extraFilters.inert = !filtersExpanded;
+    extraFilters.setAttribute('aria-hidden', String(!filtersExpanded));
+    filterToggle.setAttribute('aria-expanded', String(filtersExpanded));
+    filterToggle.textContent = filtersExpanded ? 'Collapse filters' : 'Expand filters';
+    find('vehicle-search-label').textContent = filtersExpanded ? 'Make' : 'Search vehicles';
+    search.placeholder = filtersExpanded ? 'Make' : 'Make, model, year, VIN, registration, or odometer';
+    resetVehiclePage();
+  });
+  matchToggle.addEventListener('click', () => {
+    matchFromStart = !matchFromStart;
+    matchToggle.setAttribute('aria-pressed', String(matchFromStart));
+    resetVehiclePage();
+  });
+  find('clear-vehicle-filters').addEventListener('click', () => {
+    [search, ...filterInputs].forEach(input => { input.value = ''; });
+    categoryFilter.value = '';
+    resetVehiclePage();
+    search.focus();
+  });
+
   let categoryRecords = [];
   let vehicleRecords = [];
   let editingCategoryId = null;
   let editingVehicleId = null;
   let availabilityVehicleId = null;
   let busy = false;
+  const pageSize = 15;
+  let categoryPage = 1;
+  let vehiclePage = 1;
+  let categoryPages = 1;
+  let vehiclePages = 1;
+
+  function updatePageButtons() {
+    for (const [name, page, pages] of [
+      ['category', categoryPage, categoryPages], ['vehicle', vehiclePage, vehiclePages],
+    ]) {
+      find(`${name}-prev-page`).disabled = busy || page <= 1;
+      find(`${name}-next-page`).disabled = busy || page >= pages;
+      find(`${name}-page-info`).textContent = `Page ${page} of ${pages}`;
+    }
+  }
+
+  for (const name of ['category', 'vehicle']) {
+    for (const [direction, delta] of [['prev', -1], ['next', 1]]) {
+      find(`${name}-${direction}-page`).addEventListener('click', () => {
+        if (busy) return;
+        if (name === 'category') categoryPage = Math.max(1, Math.min(categoryPages, categoryPage + delta));
+        else vehiclePage = Math.max(1, Math.min(vehiclePages, vehiclePage + delta));
+        render();
+      });
+    }
+  }
 
   async function api(path, options = {}) {
     let response;
@@ -103,6 +206,7 @@
         button.disabled = previousStates[index];
       });
       busy = false;
+      updatePageButtons();
     }
   }
 
@@ -134,7 +238,11 @@
     categoryRows.replaceChildren();
     vehicleRows.replaceChildren();
 
-    for (const category of categoryRecords) {
+    categoryPages = Math.max(1, Math.ceil(categoryRecords.length / pageSize));
+    categoryPage = Math.min(categoryPage, categoryPages);
+    find('category-pagination').hidden = categoryPages <= 1;
+    const categoryStart = (categoryPage - 1) * pageSize;
+    for (const category of categoryRecords.slice(categoryStart, categoryStart + pageSize)) {
       const row = document.createElement('tr');
       addCell(row, category.category_name);
       addCell(row, `$${rateText(category.standard_daily_rate_cents)}`);
@@ -153,7 +261,12 @@
       categoryRows.append(row);
     }
 
-    for (const vehicle of vehicleRecords) {
+    const visibleVehicles = filteredVehicles();
+    vehiclePages = Math.max(1, Math.ceil(visibleVehicles.length / pageSize));
+    vehiclePage = Math.min(vehiclePage, vehiclePages);
+    find('vehicle-pagination').hidden = vehiclePages <= 1;
+    const vehicleStart = (vehiclePage - 1) * pageSize;
+    for (const vehicle of visibleVehicles.slice(vehicleStart, vehicleStart + pageSize)) {
       const row = document.createElement('tr');
       addCell(
         row,
@@ -181,8 +294,12 @@
       emptyRow(categoryRows, 3, 'No categories yet. Add a category first.');
     }
 
-    if (!vehicleRecords.length) {
-      emptyRow(vehicleRows, 6, 'No vehicles yet.');
+    find('vehicle-search-status').textContent = visibleVehicles.length
+      ? `Showing ${vehicleStart + 1}–${Math.min(vehicleStart + pageSize, visibleVehicles.length)} of ${visibleVehicles.length} vehicles`
+      : 'No matching vehicles.';
+    updatePageButtons();
+    if (!visibleVehicles.length) {
+      emptyRow(vehicleRows, 6, vehicleRecords.length ? 'No matching vehicles.' : 'No vehicles yet.');
     }
   }
 
@@ -193,6 +310,14 @@
     ]);
 
     categoryRecords = categories.categories;
+    const selectedCategory = categoryFilter.value;
+    categoryFilter.replaceChildren(new Option('All categories', ''));
+    for (const category of categoryRecords) {
+      categoryFilter.add(new Option(category.category_name, String(category.category_id)));
+    }
+    if (categoryRecords.some(category => String(category.category_id) === selectedCategory)) {
+      categoryFilter.value = selectedCategory;
+    }
     vehicleRecords = vehicles.vehicles;
     render();
   }

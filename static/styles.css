@@ -253,12 +253,12 @@ a {
 .customer-toolbar { align-items: flex-start; flex-wrap: wrap; }
 .customer-search-fields { flex: 0 1 480px; min-width: 0; width: 100%; }
 .customer-search-fields > label { width: 100%; max-width: none; }
-:is(#customer-extra-filters, #reservation-extra-filters, #billing-extra-filters) { display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: 0; transition: grid-template-rows 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease, margin-top 240ms cubic-bezier(0.16, 1, 0.3, 1); }
-:is(#customer-extra-filters, #reservation-extra-filters, #billing-extra-filters).expanded { grid-template-rows: 1fr; opacity: 1; margin-top: 16px; }
+:is(#customer-extra-filters, #reservation-extra-filters, #billing-extra-filters, #vehicle-extra-filters) { display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: 0; transition: grid-template-rows 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease, margin-top 240ms cubic-bezier(0.16, 1, 0.3, 1); }
+:is(#customer-extra-filters, #reservation-extra-filters, #billing-extra-filters, #vehicle-extra-filters).expanded { grid-template-rows: 1fr; opacity: 1; margin-top: 16px; }
 .filter-grid { min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-:is(#customer-extra-filters, #reservation-extra-filters, #billing-extra-filters):not(.expanded) { visibility: hidden; }
-:is(#customer-extra-filters, #reservation-extra-filters, #billing-extra-filters) { transition-behavior: allow-discrete; transition-property: grid-template-rows, opacity, margin-top, visibility; transition-duration: 240ms; }
-:is(#customer-extra-filters, #reservation-extra-filters, #billing-extra-filters).expanded { visibility: visible; }
+:is(#customer-extra-filters, #reservation-extra-filters, #billing-extra-filters, #vehicle-extra-filters):not(.expanded) { visibility: hidden; }
+:is(#customer-extra-filters, #reservation-extra-filters, #billing-extra-filters, #vehicle-extra-filters) { transition-behavior: allow-discrete; transition-property: grid-template-rows, opacity, margin-top, visibility; transition-duration: 240ms; }
+:is(#customer-extra-filters, #reservation-extra-filters, #billing-extra-filters, #vehicle-extra-filters).expanded { visibility: visible; }
 .customer-toolbar .search-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 25px; }
 @media (max-width: 600px) {
   .filter-grid { grid-template-columns: 1fr; }
@@ -325,7 +325,7 @@ body:has(#customer-editor[open]) {
 #customer-table tbody tr:last-child td { border-bottom: 0; }
 #customer-table tbody tr:hover { background: var(--bg-hover); }
 
-:is(#customer-match-start, #reservation-match-start, #billing-match-start)[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-sidebar); border-color: var(--text-primary); }
+:is(#customer-match-start, #reservation-match-start, #billing-match-start, #vehicle-match-start)[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-sidebar); border-color: var(--text-primary); }
 .inventory-vehicle-heading {
   margin-top: 36px;
 }
@@ -518,3 +518,5 @@ body:has(#customer-editor[open]) {
 body:has(#billing-statement[open]) { overflow: hidden; }
 
 #billing-section .billing-status-filter { flex: 0 1 180px; }
+
+#inventory-section .vehicle-category-filter { flex: 0 1 180px; }
