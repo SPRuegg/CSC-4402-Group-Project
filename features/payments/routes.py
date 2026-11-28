@@ -7,8 +7,8 @@ from werkzeug.exceptions import (
     UnsupportedMediaType,
 )
 
-import billing
-import rentals
+from features.payments import billing
+from features.reservations import rentals
 
 
 bp = Blueprint("billing", __name__, url_prefix="/api/rentals")

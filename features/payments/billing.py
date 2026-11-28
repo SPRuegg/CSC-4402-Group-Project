@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from db import get_db, transaction
-import rentals
+from features.reservations import rentals
 
 
 MAX_SAFE_INTEGER = 9007199254740991

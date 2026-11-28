@@ -86,3 +86,16 @@ python -m unittest discover -v
 
 Tests are grouped in `tests/`. To run a single module, use, for example,
 `python -m unittest tests.test_inventory -v`. Tests create temporary databases.
+
+## Repository layout
+
+- `app.py`: Flask application setup and startup.
+- `db.py`: shared SQLite connections and transactions.
+- `features/`: backend code grouped by interface section. Each feature contains
+  its routes and operations; Inventory includes categories and vehicles.
+- `static/`: HTML pages, styles, JavaScript, and image assets.
+- `tests/`: application tests, discovered from the repository root.
+- `sql/`: database schema.
+- `generate_data.py`: synthetic database generator.
+
+Run the application from the repository root as before with `python app.py`.

@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from app import create_app
 from db import get_db
-import billing
+from features.payments import billing
 
 
 class BillingTests(unittest.TestCase):
@@ -23,7 +23,7 @@ class BillingTests(unittest.TestCase):
         self.client = self.app.test_client()
 
         clock = patch(
-            "billing._utc_now",
+            "features.payments.billing._utc_now",
             return_value=datetime(2030, 1, 10, 12, 0, 0),
         )
         clock.start()

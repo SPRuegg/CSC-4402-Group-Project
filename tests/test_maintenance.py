@@ -53,7 +53,7 @@ class MaintenanceTests(unittest.TestCase):
             "cost_cents": 4500,
         }
 
-        clock = patch("maintenance._utc_now", return_value=NOW)
+        clock = patch("features.maintenance.maintenance._utc_now", return_value=NOW)
         clock.start()
         self.addCleanup(clock.stop)
 
@@ -396,7 +396,7 @@ class MaintenanceTests(unittest.TestCase):
 
         record = self.started()
 
-        with patch("rentals._utc_now", return_value=NOW):
+        with patch("features.reservations.rentals._utc_now", return_value=NOW):
             response = self.client.post(
                 f"/api/rentals/{rental['rental_id']}/pickup"
             )
@@ -407,7 +407,7 @@ class MaintenanceTests(unittest.TestCase):
             record["maintenance_id"], completed_at="2030-01-10 11:30:00"
         )
 
-        with patch("rentals._utc_now", return_value=NOW):
+        with patch("features.reservations.rentals._utc_now", return_value=NOW):
             response = self.client.post(
                 f"/api/rentals/{rental['rental_id']}/pickup"
             )
@@ -455,7 +455,7 @@ class MaintenanceTests(unittest.TestCase):
 
     def test_failed_insert_rolls_back(self):
         with patch(
-            "maintenance._check_vehicle_free",
+            "features.maintenance.maintenance._check_vehicle_free",
             side_effect=RuntimeError("boom"),
         ):
             with self.assertRaises(RuntimeError):
