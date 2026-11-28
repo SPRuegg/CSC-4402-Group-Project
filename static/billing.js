@@ -456,16 +456,5 @@
     if (busy) event.preventDefault();
   });
 
-  function showBilling() {
-    section.hidden = window.location.hash !== '#payments';
-
-    if (!section.hidden) {
-      run(loadPage);
-    } else if (paymentEditor.open) {
-      paymentEditor.close();
-    }
-  }
-
-  window.addEventListener('hashchange', showBilling);
-  showBilling();
+  run(loadPage);
 })();

@@ -409,18 +409,5 @@
     });
   }
 
-  function showInventory() {
-    section.hidden = window.location.hash !== '#inventory';
-
-    if (!section.hidden) {
-      run(loadInventory);
-    } else {
-      for (const dialog of section.querySelectorAll('dialog[open]')) {
-        dialog.close();
-      }
-    }
-  }
-
-  window.addEventListener('hashchange', showInventory);
-  showInventory();
+  run(loadInventory);
 })();
