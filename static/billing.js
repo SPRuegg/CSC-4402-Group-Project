@@ -1,8 +1,54 @@
 (() => {
   const find = id => document.getElementById(id);
   const section = find('billing-section');
-  const picker = find('billing-rental');
+  const rentalRows = find('billing-rental-rows');
+  const rentalSearch = find('billing-search');
+  const extraFilters = find('billing-extra-filters');
+  const filterToggle = find('toggle-billing-filters');
+  const matchStartToggle = find('billing-match-start');
+  const filterNames = ['id', 'customer', 'vehicle', 'registration'];
+  const filterInputs = ['customer', 'vehicle', 'registration']
+    .map(name => find(`billing-filter-${name}`));
+  let filtersExpanded = false;
+  let matchFromStart = false;
+
+  function readNamedFilters(text) {
+    if (!text.trim()) return ['', '', '', ''];
+    const values = ['', '', '', ''];
+    const pattern = /\s*(id|customer|vehicle|registration)\s*:\s*("(?:\\.|[^"\\])*")\s*(,|$)/giy;
+    let position = 0;
+    while (position < text.length) {
+      pattern.lastIndex = position;
+      const match = pattern.exec(text);
+      if (!match) return null;
+      try { values[filterNames.indexOf(match[1].toLowerCase())] = JSON.parse(match[2]); }
+      catch { return null; }
+      position = pattern.lastIndex;
+      if (match[3] === ',' && !text.slice(position).trim()) return null;
+    }
+    return values;
+  }
+
+  function matchesSearch(value, query) {
+    const text = String(value).toLowerCase();
+    return matchFromStart ? text.startsWith(query) : text.includes(query);
+  }
+
+  let rentalRecords = [];
+  let page = 1;
+  let pages = 1;
+  const pageSize = 15;
+  const search = rentalSearch;
+  const statusFilter = find('billing-status');
+
+  function updatePagination() {
+    find('billing-prev-page').disabled = busy || page <= 1;
+    find('billing-next-page').disabled = busy || page >= pages;
+    find('billing-page-info').textContent = `Page ${page} of ${pages}`;
+  }
+
   const details = find('billing-details');
+  const statementDialog = find('billing-statement');
   const message = find('billing-message');
   const paymentForm = find('payment-form');
   const paymentEditor = find('payment-editor');
@@ -93,6 +139,7 @@
   }
 
   function updateControls() {
+    updatePagination();
     const active = statement?.rental.status === 'active';
     const returned = Boolean(statement?.rental.returned_at);
 
@@ -105,7 +152,7 @@
 
   function setBusy(value) {
     busy = value;
-    picker.disabled = value;
+    rentalSearch.disabled = value;
 
     section.querySelectorAll('button').forEach(button => {
       button.disabled = value;
@@ -123,7 +170,9 @@
     try {
       await action();
     } catch (error) {
-      errorTarget.textContent = error.message;
+      const target = errorTarget === message && statementDialog.open
+        ? find('billing-statement-message') : errorTarget;
+      target.textContent = error.message;
     } finally {
       setBusy(false);
     }
@@ -262,8 +311,134 @@
     renderStatement();
   }
 
+  function renderRentalChoices() {
+    const query = rentalSearch.value.trim().toLowerCase();
+    const activeFilters = filtersExpanded
+      ? [search.value, ...filterInputs.map(input => input.value)]
+      : readNamedFilters(search.value);
+    const matches = rentalRecords.filter(rental => {
+      if (statusFilter.value && rental.status !== statusFilter.value) return false;
+      const vehicleParts = [String(rental.model_year), rental.make, rental.model];
+      const values = [String(rental.rental_id), rental.customer_name,
+        vehicleParts.join(' '), rental.registration_no];
+      if (activeFilters === null) {
+        return [...values, ...vehicleParts].some(value => matchesSearch(value, query));
+      }
+      return activeFilters.every((value, index) => {
+        const criterion = value.trim().toLowerCase();
+        if (!criterion) return true;
+        const candidates = index === 2 ? [values[index], ...vehicleParts] : [values[index]];
+        return candidates.some(candidate => matchesSearch(candidate, criterion));
+      });
+    });
+    rentalRows.replaceChildren();
+    pages = Math.max(1, Math.ceil(matches.length / pageSize));
+    page = Math.min(page, pages);
+    const start = (page - 1) * pageSize;
+    for (const rental of matches.slice(start, start + pageSize)) {
+      const row = document.createElement('tr');
+      const status = rental.status.charAt(0).toUpperCase() + rental.status.slice(1);
+      for (const value of [rental.rental_id, rental.customer_name,
+        `${rental.model_year} ${rental.make} ${rental.model}`, rental.registration_no, status]) {
+        const cell = document.createElement('td');
+        cell.textContent = String(value);
+        row.append(cell);
+      }
+      const actions = document.createElement('td');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.disabled = busy;
+      button.textContent = 'View statement';
+      button.setAttribute('aria-label', `View statement for rental ${rental.rental_id}`);
+      button.addEventListener('click', () => run(async () => {
+        await loadStatement(rental.rental_id);
+        find('billing-statement-message').textContent = '';
+        statementDialog.showModal();
+        find('billing-rental-heading').focus();
+      }));
+      actions.append(button);
+      row.append(actions);
+      rentalRows.append(row);
+    }
+    if (!matches.length) {
+      const row = document.createElement('tr');
+      const cell = document.createElement('td');
+      cell.colSpan = 6;
+      cell.textContent = 'No matching rentals.';
+      row.append(cell);
+      rentalRows.append(row);
+    }
+    find('billing-search-status').textContent = matches.length
+      ? `Showing ${start + 1}–${Math.min(start + pageSize, matches.length)} of ${matches.length} rentals`
+      : 'No matching rentals.';
+    find('billing-pagination').hidden = matches.length === 0;
+    updatePagination();
+    updateControls();
+  }
+
+  function resetSearchPage() {
+    page = 1;
+    renderRentalChoices();
+  }
+
+  search.addEventListener('input', resetSearchPage);
+  filterInputs.forEach(input => input.addEventListener('input', resetSearchPage));
+  filterToggle.addEventListener('click', () => {
+    if (filtersExpanded) {
+      search.value = [search.value, ...filterInputs.map(input => input.value)]
+        .map((value, index) => value.trim()
+          ? `${filterNames[index]}: ${JSON.stringify(value.trim())}` : '')
+        .filter(Boolean).join(', ');
+    } else {
+      const parsed = readNamedFilters(search.value);
+      // Preserve a plain, all-field search as a named customer criterion when expanding.
+      const values = parsed ?? ['', search.value, '', ''];
+      [search, ...filterInputs].forEach((input, index) => { input.value = values[index]; });
+    }
+    filtersExpanded = !filtersExpanded;
+    extraFilters.classList.toggle('expanded', filtersExpanded);
+    extraFilters.inert = !filtersExpanded;
+    extraFilters.setAttribute('aria-hidden', String(!filtersExpanded));
+    filterToggle.setAttribute('aria-expanded', String(filtersExpanded));
+    filterToggle.textContent = filtersExpanded ? 'Collapse filters' : 'Expand filters';
+    find('billing-search-label').textContent = filtersExpanded ? 'Rental ID' : 'Search rentals';
+    search.placeholder = filtersExpanded ? 'Rental ID' : 'Rental ID, customer, vehicle, or registration';
+    resetSearchPage();
+  });
+  matchStartToggle.addEventListener('click', () => {
+    matchFromStart = !matchFromStart;
+    matchStartToggle.setAttribute('aria-pressed', String(matchFromStart));
+    resetSearchPage();
+  });
+  find('clear-billing-filters').addEventListener('click', () => {
+    [search, ...filterInputs].forEach(input => { input.value = ''; });
+    resetSearchPage();
+    search.focus();
+  });
+
+  statusFilter.addEventListener('change', () => {
+    page = 1;
+    renderRentalChoices();
+  });
+
+  find('billing-prev-page').addEventListener('click', () => {
+    if (!busy && page > 1) {
+      page -= 1;
+      renderRentalChoices();
+    }
+  });
+
+  find('billing-next-page').addEventListener('click', () => {
+    if (!busy && page < pages) {
+      page += 1;
+      renderRentalChoices();
+    }
+  });
+
+
+
   async function loadPage() {
-    const wanted = picker.value || String(currentId || '');
+    const wanted = currentId;
     const data = await api('');
     const rentals = [...data.rentals];
 
@@ -272,15 +447,8 @@
       order[a.status] - order[b.status] || b.rental_id - a.rental_id
     );
 
-    picker.replaceChildren();
-
-    for (const rental of rentals) {
-      picker.add(new Option(
-        `#${rental.rental_id} · ${rental.customer_name} · `
-        + `${rental.registration_no} · ${rental.status}`,
-        String(rental.rental_id)
-      ));
-    }
+    rentalRecords = rentals;
+    renderRentalChoices();
 
     if (!rentals.length) {
       statement = null;
@@ -290,11 +458,13 @@
       return;
     }
 
-    if (rentals.some(rental => String(rental.rental_id) === wanted)) {
-      picker.value = wanted;
+    if (wanted && rentals.some(rental => rental.rental_id === wanted)) {
+      await loadStatement(wanted);
+    } else {
+      statement = null;
+      currentId = null;
+      renderStatement();
     }
-
-    await loadStatement(picker.value);
   }
 
   async function refreshAfterSave(text) {
@@ -433,16 +603,11 @@
     });
   });
 
-  find('billing-load-form').addEventListener('submit', event => {
-    event.preventDefault();
-    run(() => loadStatement(picker.value));
+  find('close-billing-statement').addEventListener('click', () => {
+    if (!busy) statementDialog.close();
   });
-
-  picker.addEventListener('change', () => {
-    statement = null;
-    currentId = null;
-    renderStatement();
-    message.textContent = 'Click Load statement for the selected rental.';
+  statementDialog.addEventListener('cancel', event => {
+    if (busy) event.preventDefault();
   });
 
   find('refresh-billing').addEventListener('click', () => run(loadPage));

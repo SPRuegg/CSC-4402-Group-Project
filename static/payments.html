@@ -48,18 +48,58 @@
   <p>Payments record money already received. They do not charge a card
      or transfer money.</p>
 
-  <form id="billing-load-form" class="customer-toolbar">
-    <label>
-      Rental
-      <select id="billing-rental" required></select>
+  <div class="customer-toolbar">
+    <div class="customer-search-fields">
+      <label><span id="billing-search-label">Search rentals</span>
+        <input id="billing-search" type="search" placeholder="Rental ID, customer, vehicle, or registration">
+      </label>
+      <div id="billing-extra-filters" inert aria-hidden="true"><div class="filter-grid">
+        <label>Customer<input id="billing-filter-customer" type="search" placeholder="Customer name"></label>
+        <label>Vehicle<input id="billing-filter-vehicle" type="search" placeholder="Year, make, or model"></label>
+        <label>Registration<input id="billing-filter-registration" type="search" placeholder="Registration number"></label>
+      </div></div>
+    </div>
+    <div class="search-actions">
+      <button id="toggle-billing-filters" type="button" aria-expanded="false" aria-controls="billing-extra-filters">Expand filters</button>
+      <button id="billing-match-start" type="button" aria-pressed="false" title="Match the beginning of each field">Match from start</button>
+      <button id="clear-billing-filters" type="button">Clear</button>
+    </div>
+    <label class="billing-status-filter">
+      Status
+      <select id="billing-status">
+        <option value="">All statuses</option>
+        <option value="reserved">Reserved</option>
+        <option value="active">Active</option>
+        <option value="completed">Completed</option>
+        <option value="cancelled">Cancelled</option>
+      </select>
     </label>
-    <button type="submit">Load statement</button>
-  </form>
+  </div>
+
+  <p id="billing-search-status" role="status" aria-live="polite"></p>
+
+  <nav id="billing-pagination" class="customer-pagination"
+       aria-label="Rental pages" hidden>
+    <button id="billing-prev-page" type="button">Previous</button>
+    <span id="billing-page-info"></span>
+    <button id="billing-next-page" type="button">Next</button>
+  </nav>
+
+    <div class="customer-table-wrap billing-rental-table-wrap">
+      <table class="inventory-table">
+        <caption class="visually-hidden">Rental records</caption>
+        <thead><tr><th scope="col">ID</th><th scope="col">Customer</th><th scope="col">Vehicle</th><th scope="col">Registration</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+        <tbody id="billing-rental-rows"></tbody>
+      </table>
+    </div>
 
   <p id="billing-message" role="status" aria-live="polite"></p>
 
+  <dialog id="billing-statement" class="inventory-dialog billing-statement-dialog" aria-labelledby="billing-rental-heading">
+    <div class="billing-statement-actions"><button id="close-billing-statement" type="button">Close statement</button></div>
+    <p id="billing-statement-message" role="status" aria-live="polite"></p>
   <div id="billing-details" hidden>
-    <h2 id="billing-rental-heading">Rental statement</h2>
+    <h2 id="billing-rental-heading" tabindex="-1">Rental statement</h2>
     <p id="billing-rental-info"></p>
     <p id="billing-charge-note"></p>
 
@@ -120,6 +160,8 @@
       </button>
     </section>
   </div>
+
+  </dialog>
 
   <dialog id="payment-editor" class="inventory-dialog"
           aria-labelledby="payment-editor-heading">
