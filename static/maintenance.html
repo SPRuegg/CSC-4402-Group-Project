@@ -13,6 +13,7 @@
   </script>
   <link rel="stylesheet" href="./styles.css">
   <script src="./ui.js" defer></script>
+  <script src="./maintenance.js" defer></script>
 </head>
 <body>
   <div class="desk">
@@ -34,7 +35,154 @@
       </nav>
     </aside>
     <main class="main" aria-label="Selected section">
-      <section class="customer-page" aria-labelledby="maintenance-heading"><header class="page-heading"><div><h1 id="maintenance-heading">Maintenance</h1><p>Maintenance management is not available yet.</p></div></header></section>
+      <section id="maintenance-section" class="customer-page"
+         aria-labelledby="maintenance-heading">
+  <header class="page-heading">
+    <div>
+      <h1 id="maintenance-heading">Maintenance</h1>
+      <p>Start and complete vehicle service, and review its history.</p>
+    </div>
+    <div class="form-actions">
+      <button id="refresh-maintenance" type="button">Refresh</button>
+      <button id="add-maintenance" type="button" class="primary">
+        Start maintenance
+      </button>
+    </div>
+  </header>
+
+  <p>A vehicle with unfinished maintenance cannot be picked up.
+     Maintenance history is kept and cannot be deleted.</p>
+
+  <p id="maintenance-message" role="status" aria-live="polite"></p>
+
+  <div class="customer-toolbar">
+    <div class="customer-search-fields">
+      <label><span id="maintenance-search-label">Search maintenance</span>
+        <input id="maintenance-search" type="search" placeholder="Record ID, vehicle, registration, or service">
+      </label>
+      <div id="maintenance-extra-filters" inert aria-hidden="true"><div class="filter-grid">
+        <label>Any field<input id="maintenance-filter-any" type="search" placeholder="Matches any column"></label>
+        <label>Vehicle<input id="maintenance-filter-vehicle" type="search" placeholder="Year, make, or model"></label>
+        <label>Registration<input id="maintenance-filter-registration" type="search" placeholder="Registration number"></label>
+        <label>Service<input id="maintenance-filter-service" type="search" placeholder="Service description"></label>
+      </div></div>
+    </div>
+    <div class="search-actions">
+      <button id="toggle-maintenance-filters" type="button" aria-expanded="false" aria-controls="maintenance-extra-filters">Expand filters</button>
+      <button id="maintenance-match-start" type="button" aria-pressed="false" title="Match the beginning of each field">Match from start</button>
+      <button id="clear-maintenance-filters" type="button">Clear</button>
+    </div>
+    <label class="maintenance-status-filter">
+      Status
+      <select id="maintenance-status">
+        <option value="">All statuses</option>
+        <option value="unfinished">Unfinished</option>
+        <option value="completed">Completed</option>
+      </select>
+    </label>
+  </div>
+
+  <p id="maintenance-list-status" role="status" aria-live="polite"></p>
+
+  <nav id="maintenance-pagination" class="customer-pagination"
+       aria-label="Maintenance pages" hidden>
+    <button id="maintenance-prev-page" type="button">Previous</button>
+    <span id="maintenance-page-info"></span>
+    <button id="maintenance-next-page" type="button">Next</button>
+  </nav>
+
+  <div class="customer-table-wrap">
+    <table class="inventory-table">
+      <caption class="visually-hidden">Maintenance records</caption>
+      <thead>
+        <tr>
+          <th scope="col">ID</th>
+          <th scope="col">Vehicle</th>
+          <th scope="col">Service</th>
+          <th scope="col">Started (UTC)</th>
+          <th scope="col">Completed (UTC)</th>
+          <th scope="col">Cost</th>
+          <th scope="col">Status</th>
+          <th scope="col">Affected reservations</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="maintenance-rows"></tbody>
+    </table>
+  </div>
+
+  <dialog id="maintenance-editor" class="inventory-dialog"
+          aria-labelledby="maintenance-editor-heading">
+    <h2 id="maintenance-editor-heading">Start maintenance</h2>
+
+    <form id="maintenance-form">
+      <div class="customer-fields">
+        <label>
+          Vehicle
+          <select name="vehicle_id" required></select>
+        </label>
+
+        <label>
+          Start time (UTC)
+          <input name="started_at" type="datetime-local"
+                 step="1" required>
+        </label>
+
+        <label class="maintenance-wide-field">
+          Service description
+          <input name="service_type" maxlength="200"
+                 placeholder="e.g. Oil change" required>
+        </label>
+
+        <label>
+          Quoted cost ($)
+          <input name="cost" type="text" inputmode="decimal"
+                 placeholder="0.00" required>
+        </label>
+      </div>
+
+      <p id="maintenance-vehicle-note"></p>
+      <p>Enter all times in UTC. Vehicles with an active rental or
+         unfinished maintenance cannot start a new job.</p>
+      <p id="maintenance-form-error" role="alert"></p>
+
+      <div class="form-actions">
+        <button type="submit" class="primary">Start maintenance</button>
+        <button type="button" id="cancel-maintenance-editor">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="complete-editor" class="inventory-dialog"
+          aria-labelledby="complete-editor-heading">
+    <h2 id="complete-editor-heading">Complete maintenance</h2>
+    <p id="complete-editor-info"></p>
+
+    <form id="complete-form">
+      <div class="customer-fields">
+        <label>
+          Completion time (UTC)
+          <input name="completed_at" type="datetime-local"
+                 step="1" required>
+        </label>
+
+        <label>
+          Final cost ($)
+          <input name="cost" type="text" inputmode="decimal"
+                 placeholder="0.00" required>
+        </label>
+      </div>
+
+      <p>The completion time cannot be before the start time.</p>
+      <p id="complete-form-error" role="alert"></p>
+
+      <div class="form-actions">
+        <button type="submit" class="primary">Complete maintenance</button>
+        <button type="button" id="cancel-complete-editor">Close</button>
+      </div>
+    </form>
+  </dialog>
+</section>
     </main>
   </div>
 </body>
