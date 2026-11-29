@@ -15,9 +15,9 @@ USAGE:
 
 OPTIONAL PARAMETERS:
     --db : ./instance/FILE_NAME with FILE_NAME replaced with the database file, will use that as the instance. DEFAULT=instance/car_rental.sqlite3
-    --reference_time : Reference time for overdue cars and payments. DEFAULT=2026-12-01 08:00:00
-    --pickup_date : Request for a rental pickup date. DEFAULT=2026-12-01 08:00:00
-    --dropoff_date : Requested rental dropoff date. DEFAULT=2026-12-05 17:00:00
+    --reference_time : Reference time for overdue cars and payments. DEFAULT=2026-11-21 12:00:00
+    --pickup_date : Request for a rental pickup date. DEFAULT=2026-11-21 12:00:00
+    --dropoff_date : Requested rental dropoff date. DEFAULT=2026-11-30 17:00:00
 
     
 This file only queries, it will not modify existing database files.
@@ -27,7 +27,7 @@ This is set to only work with test_queries.sql in this stage.
 RECOMMENDATIONS:
     Output the contents this file produces into another file for redability purposes, 
     as ALL sql queries are executed at once.
-    Example: python ./CSC-4402-Group-Project/execute_test_queries.py --db ./instance/practice.sqlite3 > something.txt
+    Example: python ./CSC-4402-Group-Project/execute_test_queries.py > something.txt
 """
 
 
