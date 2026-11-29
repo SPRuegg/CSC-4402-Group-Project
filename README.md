@@ -103,46 +103,39 @@ Run the application from the repository root as before with `python app.py`.
 
 ## Performing test queries
 
-test_queries.py generates results of the queries in test_queries.sql file.
+`sql/test_queries.sql` contains exactly five SELECT queries: rental details,
+active rentals with an overdue flag, charges/payments/balances, availability for
+a requested period, and maintenance history with vehicle details and costs.
+Amounts are integer cents. The runner opens the database read-only.
 
-Baseline Query Functions:
-  Query 1:
-    Track all rentals details with customer, vehcile, and category information
+From the repository root, activate the environment and create a fresh database:
 
-  Query 2:
-    Identifies any active rentals and determine if they are overdue
+```sh
+python generate_data.py --db instance/query-sample.sqlite3 --seed 7
+python tests/test_queries.py --db instance/query-sample.sqlite3
+```
 
-  Query 3:
-    Shows rental charges, total payments, and the remaning balance due
+The defaults use UTC reference time `2026-11-21 12:00:00` and requested period
+`2026-11-21 12:00:00` through `2026-11-30 17:00:00`. To reproduce the included
+`test_queries_sample_results.txt`, use the same seed and dependency versions,
+and redirect the runner's output:
 
-  Query 4: 
-    Provides availability of rentals based on a requested date range for a rental
+```sh
+python tests/test_queries.py --db instance/query-sample.sqlite3 > test_queries_sample_results.txt
+```
 
-  Query 5:
-    Produces maintenance records with vehicle details, completion state, and costs
+Use a new database path or explicitly pass `--overwrite` to the generator when
+recreating an existing sample database. The runner also accepts
+`--reference_time`, `--pickup_date`, and `--dropoff_date`, quoted as UTC timestamps.
+For example:
 
+```sh
+python tests/test_queries.py --db instance/query-sample.sqlite3 --reference_time "2026-11-21 12:00:00" --pickup_date "2026-11-21 12:00:00" --dropoff_date "2026-11-30 17:00:00"
+```
 
-Usage of test_queries.py:
-  USAGE: 
-    Read and perform early steps in README.md
-     Note: It is recommended to use a seed when generating a instance file to get matching results with example file.
-      python generate_data.py --seed 7
-    
-    Then perform this command:
-      python ./tests/test_queries.py
-
-OPTIONAL PARAMETERS:
-    --db : ./instance/FILE_NAME with FILE_NAME replaced with the database file, will use that as the instance. DEFAULT=instance/car_rental.sqlite3
-    --reference_time : Reference time for overdue cars and payments. DEFAULT="2026-11-21 12:00:00"
-    --pickup_date : Request for a rental pickup date. DEFAULT="2026-11-21 12:00:00"
-    --dropoff_date : Requested rental dropoff date. DEFAULT="2026-11-30 17:00:00"
-    
-This file only queries, it will not modify existing database files.
-This is set to only work with test_queries.sql in this stage.
-
-RECOMMENDATIONS:
-    Output the contents this file produces into another file for redability purposes, as ALL sql queries are executed at once.
-      Example: python ./tests/test_queries.py > query_reqults.txt
-
-Sample file is provided:
-  test_queries_sample_results.txt
+Before a return is recorded, query 3 reports the contracted-term quote. Once a
+return is recorded, it uses the later of the due time and return time, even
+while the rental awaits settlement. Query 4 follows the application's booking
+rules: adjacent intervals do not overlap, active rentals use their due time or
+a recorded later return, and unfinished maintenance blocks availability.
+Availability must still be rechecked at pickup.

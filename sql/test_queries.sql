@@ -6,14 +6,15 @@ SELECT * FROM rental
 ORDER BY 
 rental.pickup_at,
 customer.full_name,
-customer.phone;
+customer.phone,
+rental.rental_id;
 
 --Show overdue rentals
 SELECT rental.*,
     CASE 
         WHEN rental.due_at < :REFERENCE_TIME
     THEN 'Overdue'
-    ELSE ''
+    ELSE 'On time'
 END 'is_overdue'
 FROM rental
 WHERE rental.status = 'active'
@@ -33,9 +34,10 @@ WITH rental_totals AS (
         r.agreed_daily_rate_cents,
 
         CASE
-            -- Completed rentals use the actual return time,
+            -- Any recorded return finalizes the bill, including active rentals
+            -- awaiting settlement. Use the actual return time,
             -- but never charge less than the agreed term.
-            WHEN r.status = 'completed'
+            WHEN r.returned_at IS NOT NULL
                 THEN MAX(r.due_at, r.returned_at)
 
             -- Reserved rentals remain contracted quotes.
