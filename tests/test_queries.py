@@ -35,9 +35,9 @@ RECOMMENDATIONS:
 #Arguments for program (optional)
 parser = argparse.ArgumentParser(description="Execute the SQL test queries against a car rental database.")
 parser.add_argument("--db", default="instance/car_rental.sqlite3", help="Database file path (default: instance/car_rental.sqlite3)")
-parser.add_argument("--reference_time", default="2026-12-01 08:00:00", help="Reference time for query calculations")
-parser.add_argument("--pickup_date", default="2026-12-01 08:00:00", help="Requested rental pickup date")
-parser.add_argument("--dropoff_date", default="2026-12-05 17:00:00", help="Requested rental dropoff date")
+parser.add_argument("--reference_time", default="2026-11-21 12:00:00", help="Reference time for query calculations")
+parser.add_argument("--pickup_date", default="2026-11-21 12:00:00", help="Requested rental pickup date")
+parser.add_argument("--dropoff_date", default="2026-11-30 17:00:00", help="Requested rental dropoff date")
 args = parser.parse_args()
 
  
@@ -52,7 +52,7 @@ params = {
 }
 
 #Construct baseline file path intentions
-base_path = Path(__file__).parent
+base_path = Path(__file__).parent.parent
 db_path = Path(args.db)
 
 #Check for specific path location
@@ -68,7 +68,7 @@ conn = sqlite3.connect(db_path) #os.environ["DATABASE_PATH"]
 cursor = conn.cursor()
 
 #locate sql file
-sql_path = Path(__file__).parent / "sql" / "test_queries.sql"
+sql_path = base_path / "sql" / "test_queries.sql"
 
 # Read SQL from file
 with open(file=sql_path, mode="r", encoding="utf-8") as file:
