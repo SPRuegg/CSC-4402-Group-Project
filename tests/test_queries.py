@@ -1,125 +1,61 @@
-import os
-import sqlite3
-from pathlib import Path
+"""Run the five read-only SQL queries; see README.md for usage."""
+
 import argparse
-
-"""
-Reads and Executes "test_queries.sql" in sql folder
-
-USAGE: 
-    Read and perform steps in README.md
-     Note: It is recommended to use a seed when generating the file to get matching results with example file.
-     --seed 7
-    python execute_test_queries.py
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+import sys
 
 
-OPTIONAL PARAMETERS:
-    --db : ./instance/FILE_NAME with FILE_NAME replaced with the database file, will use that as the instance. DEFAULT=instance/car_rental.sqlite3
-    --reference_time : Reference time for overdue cars and payments. DEFAULT=2026-11-21 12:00:00
-    --pickup_date : Request for a rental pickup date. DEFAULT=2026-11-21 12:00:00
-    --dropoff_date : Requested rental dropoff date. DEFAULT=2026-11-30 17:00:00
-
-    
-This file only queries, it will not modify existing database files.
-This is set to only work with test_queries.sql in this stage.
+ROOT = Path(__file__).resolve().parents[1]
 
 
-RECOMMENDATIONS:
-    Output the contents this file produces into another file for redability purposes, 
-    as ALL sql queries are executed at once.
-    Example: python ./CSC-4402-Group-Project/execute_test_queries.py > something.txt
-"""
+def read_queries():
+    queries = []
+    statement = ""
+    for character in (ROOT / "sql" / "test_queries.sql").read_text(encoding="utf-8"):
+        statement += character
+        if character == ";" and sqlite3.complete_statement(statement):
+            queries.append(statement)
+            statement = ""
+    if statement.strip() or len(queries) != 5:
+        raise ValueError("Expected exactly five complete SQL queries.")
+    return queries
 
 
-
-#Arguments for program (optional)
-parser = argparse.ArgumentParser(description="Execute the SQL test queries against a car rental database.")
-parser.add_argument("--db", default="instance/car_rental.sqlite3", help="Database file path (default: instance/car_rental.sqlite3)")
-parser.add_argument("--reference_time", default="2026-11-21 12:00:00", help="Reference time for query calculations")
-parser.add_argument("--pickup_date", default="2026-11-21 12:00:00", help="Requested rental pickup date")
-parser.add_argument("--dropoff_date", default="2026-11-30 17:00:00", help="Requested rental dropoff date")
-args = parser.parse_args()
-
- 
-# Connect to the database
-
- 
-# Define SQL parameters
-params = {
-    "REFERENCE_TIME": args.reference_time,
-    "PICKUP_DATE": args.pickup_date,
-    "DROPOFF_DATE": args.dropoff_date
-}
-
-#Construct baseline file path intentions
-base_path = Path(__file__).parent.parent
-db_path = Path(args.db)
-
-#Check for specific path location
-if not db_path.is_absolute():
-    db_path = base_path / db_path
-
-#Check if database file exist
-if not db_path.exists():
-    raise FileNotFoundError(f"Database not found: {db_path}")
-
-#connect sqlite3 to database file
-conn = sqlite3.connect(db_path) #os.environ["DATABASE_PATH"]
-cursor = conn.cursor()
-
-#locate sql file
-sql_path = base_path / "sql" / "test_queries.sql"
-
-# Read SQL from file
-with open(file=sql_path, mode="r", encoding="utf-8") as file:
-    sql = file.read()
- 
-# Process individual SQL statements
-statement = ""
-query_number = 0
- 
-for character in sql:
-    statement += character
-    
-    #Check for end-of-line sql line
-    if character == ";" and sqlite3.complete_statement(statement):
-        
-        query_number += 1
-
-        #Print query instruction being executed
-        print(f"\nQUERY {query_number}")
-        print("=" * 100)
-        #print(statement.strip())
- 
-        try:
-            # Execute SQL with parameters
-            cursor.execute(statement, params)
- 
-            if cursor.description is not None:
- 
-                # Retrieve results
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db", default="instance/car_rental.sqlite3")
+    parser.add_argument("--reference_time", default="2026-11-21 12:00:00")
+    parser.add_argument("--pickup_date", default="2026-11-21 12:00:00")
+    parser.add_argument("--dropoff_date", default="2026-11-30 17:00:00")
+    args = parser.parse_args(argv)
+    database = Path(args.db)
+    if not database.is_absolute():
+        database = ROOT / database
+    parameters = {
+        "REFERENCE_TIME": args.reference_time,
+        "PICKUP_DATE": args.pickup_date,
+        "DROPOFF_DATE": args.dropoff_date,
+    }
+    try:
+        # Read-only mode also prevents accidentally creating a missing database.
+        with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as connection:
+            connection.execute("PRAGMA query_only = ON")
+            for number, statement in enumerate(read_queries(), 1):
+                cursor = connection.execute(statement, parameters)
                 rows = cursor.fetchall()
- 
-                # Display column names
-                print(" | ".join(
-                    col[0] for col in cursor.description
-                ))
+                print(f"\nQUERY {number}\n" + "=" * 100)
+                print(" | ".join(column[0] for column in cursor.description))
                 print("-" * 100)
- 
-                # Display results
                 for row in rows:
                     print(" | ".join(str(value) for value in row))
- 
                 print(f"\nTotal rows returned: {len(rows)}")
- 
-            else:
-                print(f"Rows affected: {cursor.rowcount}")
- 
-        except sqlite3.Error as error:
-            print(f"SQL Error: {error}")
- 
-        # Reset for next query
-        statement = ""
- 
-# Close connection
-conn.close()
+    except (sqlite3.Error, OSError, ValueError) as error:
+        print(f"Query execution failed: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
