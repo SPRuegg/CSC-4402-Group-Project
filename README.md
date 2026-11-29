@@ -1,5 +1,9 @@
 # CSC 4402 Group Project
 
+RentalDesk is a local Flask and SQLite application for a single-location car
+rental service. It includes customers, vehicle inventory, reservations and
+pickup, payments and return settlement, maintenance, and a dashboard.
+
 ## Dependencies
 
 - Python 3.10 or newer.
@@ -37,7 +41,7 @@ python generate_data.py
 python app.py
 ```
 
-Open http://127.0.0.1:5000 in your browser. The interface requires `static/index.html` and its assets to be present on the current branch.
+Open http://127.0.0.1:5000 in your browser. The application opens the dashboard. Keep the complete `static/`, `features/`, and `sql/` folders with the application.
 
 Press Ctrl+C to stop the server. Run `deactivate` to leave an activated virtual environment. On later runs, activate the existing environment and run `python app.py`; creating the environment is only needed once.
 
@@ -75,6 +79,49 @@ DATABASE_PATH=instance/practice.sqlite3 python app.py
 ```
 
 Starting Flask alone does not initialize the database schema.
+
+All timestamps entered in the interface are **UTC**. The generator uses a fixed
+reference time of November 21, 2026 at 12:00 UTC; the live application uses the
+current UTC time. Consequently, dashboard overdue counts can differ from the
+fixed-reference SQL sample results.
+
+### Using the interface
+
+- **Customers:** add or edit customer details. Deletion is permitted only when
+  the customer has no rental history.
+- **Inventory:** maintain categories, rates, and vehicles. Availability checks
+  accept a requested rental period. Referenced records cannot be deleted.
+- **Reservations:** select an existing customer and vehicle and enter pickup
+  and due times. Edit or cancel reserved rentals. Pick up only between the
+  agreed pickup and due times; availability is checked again at pickup.
+- **Payments & Returns:** use the separate row actions to record a payment,
+  record a return, or view a statement. Payments record money already received;
+  they do not charge cards. Record the actual return time to calculate the final
+  charge, pay any remaining balance, then complete the rental. Early return does
+  not reduce the contracted charge; late time is rounded up in 24-hour periods.
+- **Maintenance:** start service for a vehicle without an active rental or
+  unfinished job. Review affected reservations, then complete service with its
+  actual completion time and final cost. Maintenance history is retained.
+- **Dashboard:** refresh to see active and overdue rentals, available vehicles,
+  and unfinished maintenance. Expand a category to see its available vehicles.
+
+The management pages provide search, expandable filters, and pagination.
+Dashboard rental tables intentionally scroll within their frames. Navigation
+stays visible during page scrolling, and the theme control persists your choice.
+
+### Startup problems
+
+If port 5000 is occupied (on macOS, AirPlay Receiver can use it), choose another
+port without changing the code:
+
+```sh
+python -m flask --app app run --host 127.0.0.1 --port 5001
+```
+
+Then open http://127.0.0.1:5001. If data cannot load, check that the populated
+database exists and `DATABASE_PATH` points to it. Keep the server running while
+using the website; stop it with Ctrl+C.
+
 
 ## Running tests
 
@@ -118,7 +165,10 @@ python tests/test_queries.py --db instance/query-sample.sqlite3
 The defaults use UTC reference time `2026-11-21 12:00:00` and requested period
 `2026-11-21 12:00:00` through `2026-11-30 17:00:00`. To reproduce the included
 `test_queries_sample_results.txt`, use the same seed and dependency versions,
-and redirect the runner's output:
+and redirect the runner's output. The checked-in sample was generated with
+Python 3.15 and Faker 40.63.0. To reproduce its fictional records exactly, install
+that Faker version first (`python -m pip install Faker==40.63.0`), then generate
+a fresh seed-7 database using the command above:
 
 ```sh
 python tests/test_queries.py --db instance/query-sample.sqlite3 > test_queries_sample_results.txt
