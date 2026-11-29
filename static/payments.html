@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Payments &amp; Returns | RentalDesk</title>
+  <script>
+    (() => {
+      const saved = localStorage.getItem("theme");
+      const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = saved || (systemDark ? "dark" : "light");
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./ui.js" defer></script>
+  <script src="./billing.js" defer></script>
+</head>
+<body>
+  <div class="desk">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="./dashboard.html" aria-label="rentaldesk home">Rental<span class="brand-light">Desk</span></a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to dark mode">
+          <img class="theme-icon icon-sun" src="./assets/sun.svg" width="16" height="16" alt="" aria-hidden="true">
+          <img class="theme-icon icon-moon" src="./assets/moon.svg" width="16" height="16" alt="" aria-hidden="true">
+        </button>
+      </div>
+      <nav class="nav" aria-label="Sections">
+        <a class="nav-item" href="./dashboard.html">Dashboard</a>
+        <a class="nav-item" href="./customers.html">Customers</a>
+        <a class="nav-item" href="./inventory.html">Inventory</a>
+        <a class="nav-item" href="./maintenance.html">Maintenance</a>
+        <a class="nav-item active" href="./payments.html" aria-current="page">Payments &amp; Returns</a>
+        <a class="nav-item" href="./reservations.html">Reservations</a>
+      </nav>
+    </aside>
+    <main class="main" aria-label="Selected section">
+      <section id="billing-section" class="customer-page"
+         aria-labelledby="billing-heading">
+  <header class="page-heading">
+    <div>
+      <h1 id="billing-heading">Payments &amp; Returns</h1>
+      <p>Record payments, review balances, and settle returns.</p>
+    </div>
+    <button id="refresh-billing" type="button">Refresh</button>
+  </header>
+
+  <p>Payments record money already received. They do not charge a card
+     or transfer money.</p>
+
+  <div class="customer-toolbar">
+    <div class="customer-search-fields">
+      <label><span id="billing-search-label">Search rentals</span>
+        <input id="billing-search" type="search" placeholder="Rental ID, customer, vehicle, or registration">
+      </label>
+      <div id="billing-extra-filters" inert aria-hidden="true"><div class="filter-grid">
+        <label>Customer<input id="billing-filter-customer" type="search" placeholder="Customer name"></label>
+        <label>Vehicle<input id="billing-filter-vehicle" type="search" placeholder="Year, make, or model"></label>
+        <label>Registration<input id="billing-filter-registration" type="search" placeholder="Registration number"></label>
+      </div></div>
+    </div>
+    <div class="search-actions">
+      <button id="toggle-billing-filters" type="button" aria-expanded="false" aria-controls="billing-extra-filters">Expand filters</button>
+      <button id="billing-match-start" type="button" aria-pressed="false" title="Match the beginning of each field">Match from start</button>
+      <button id="clear-billing-filters" type="button">Clear</button>
+    </div>
+    <label class="billing-status-filter">
+      Status
+      <select id="billing-status">
+        <option value="">All statuses</option>
+        <option value="reserved">Reserved</option>
+        <option value="active">Active</option>
+        <option value="completed">Completed</option>
+        <option value="cancelled">Cancelled</option>
+      </select>
+    </label>
+  </div>
+
+  <p id="billing-search-status" role="status" aria-live="polite"></p>
+
+  <nav id="billing-pagination" class="customer-pagination"
+       aria-label="Rental pages" hidden>
+    <button id="billing-prev-page" type="button">Previous</button>
+    <span id="billing-page-info"></span>
+    <button id="billing-next-page" type="button">Next</button>
+  </nav>
+
+    <div class="customer-table-wrap billing-rental-table-wrap">
+      <table class="inventory-table">
+        <caption class="visually-hidden">Rental records</caption>
+        <thead><tr><th scope="col">ID</th><th scope="col">Customer</th><th scope="col">Vehicle</th><th scope="col">Registration</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+        <tbody id="billing-rental-rows"></tbody>
+      </table>
+    </div>
+
+  <p id="billing-message" role="status" aria-live="polite"></p>
+
+  <dialog id="billing-statement" class="inventory-dialog billing-statement-dialog" aria-labelledby="billing-rental-heading">
+    <div class="billing-statement-actions"><button id="close-billing-statement" type="button">Close statement</button></div>
+    <p id="billing-statement-message" role="status" aria-live="polite"></p>
+  <div id="billing-details" hidden>
+    <h2 id="billing-rental-heading" tabindex="-1">Rental statement</h2>
+    <p id="billing-rental-info"></p>
+    <p id="billing-charge-note"></p>
+
+    <dl class="billing-summary">
+      <div><dt>Agreed daily rate</dt><dd id="billing-rate"></dd></div>
+      <div><dt>Billed days</dt><dd id="billing-days"></dd></div>
+      <div><dt id="billing-charge-label">Charge</dt>
+        <dd id="billing-charge"></dd></div>
+      <div><dt>Recorded payments</dt><dd id="billing-paid"></dd></div>
+      <div><dt>Remaining balance</dt><dd id="billing-balance"></dd></div>
+    </dl>
+
+    <p id="billing-warnings" role="status" aria-live="polite"></p>
+
+    <div class="page-heading">
+      <h2>Payments</h2>
+      <button id="add-payment" type="button" class="primary">
+        Record payment
+      </button>
+    </div>
+
+    <div class="customer-table-wrap">
+      <table class="inventory-table">
+        <caption class="visually-hidden">Recorded payments</caption>
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Amount</th>
+            <th scope="col">Time (UTC)</th>
+            <th scope="col">Method</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="payment-rows"></tbody>
+      </table>
+    </div>
+
+
+  </div>
+
+  </dialog>
+
+  <dialog id="return-editor" class="inventory-dialog" aria-labelledby="return-heading">
+    <p id="return-rental-info"></p>
+    <p id="return-action-message" role="status" aria-live="polite"></p>
+    <section class="billing-return" aria-labelledby="return-heading">
+      <h2 id="return-heading">Return settlement</h2>
+      <p id="billing-return-status"></p>
+
+      <form id="return-form" hidden>
+        <label>
+          Actual return time (UTC)
+          <input name="returned_at" type="datetime-local"
+                 step="1" required>
+        </label>
+        <div class="form-actions">
+          <button id="preview-return" type="button">Preview final bill</button>
+          <button type="submit" class="primary">Record return</button>
+        </div>
+      </form>
+
+      <p id="return-preview-result" role="status" aria-live="polite"></p>
+
+      <button id="complete-return" type="button" class="primary" hidden>
+        Complete rental
+      </button>
+    </section>
+    <button id="close-return-editor" type="button">Close return</button>
+  </dialog>
+
+  <dialog id="payment-editor" class="inventory-dialog"
+          aria-labelledby="payment-editor-heading">
+    <h2 id="payment-editor-heading">Record payment</h2>
+
+    <form id="payment-form">
+      <div class="customer-fields">
+        <label>
+          Amount ($)
+          <input name="amount" type="text" inputmode="decimal"
+                 placeholder="50.00" required>
+        </label>
+
+        <label>
+          Payment time (UTC)
+          <input name="paid_at" type="datetime-local"
+                 step="1" required>
+        </label>
+
+        <label>
+          Method
+          <select name="method" required>
+            <option value="cash">Cash</option>
+            <option value="card">Card</option>
+            <option value="transfer">Transfer</option>
+          </select>
+        </label>
+      </div>
+
+      <p id="payment-form-error" role="alert"></p>
+
+      <div class="form-actions">
+        <button type="submit" class="primary">Save payment</button>
+        <button id="cancel-payment-editor" type="button">Close</button>
+      </div>
+    </form>
+  </dialog>
+</section>
+    </main>
+  </div>
+</body>
+</html>

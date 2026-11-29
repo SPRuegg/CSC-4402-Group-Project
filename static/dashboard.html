@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard | RentalDesk</title>
+  <script>
+    (() => {
+      const saved = localStorage.getItem("theme");
+      const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = saved || (systemDark ? "dark" : "light");
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./ui.js" defer></script>
+  <script src="./dashboard.js" defer></script>
+</head>
+<body>
+  <div class="desk">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="./dashboard.html" aria-label="rentaldesk home">Rental<span class="brand-light">Desk</span></a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to dark mode">
+          <img class="theme-icon icon-sun" src="./assets/sun.svg" width="16" height="16" alt="" aria-hidden="true">
+          <img class="theme-icon icon-moon" src="./assets/moon.svg" width="16" height="16" alt="" aria-hidden="true">
+        </button>
+      </div>
+      <nav class="nav" aria-label="Sections">
+        <a class="nav-item active" href="./dashboard.html" aria-current="page">Dashboard</a>
+        <a class="nav-item" href="./customers.html">Customers</a>
+        <a class="nav-item" href="./inventory.html">Inventory</a>
+        <a class="nav-item" href="./maintenance.html">Maintenance</a>
+        <a class="nav-item" href="./payments.html">Payments &amp; Returns</a>
+        <a class="nav-item" href="./reservations.html">Reservations</a>
+      </nav>
+    </aside>
+    <main class="main" aria-label="Selected section">
+      <section id="dashboard-section" class="customer-page"
+         aria-labelledby="dashboard-heading">
+  <header class="page-heading">
+    <div>
+      <h1 id="dashboard-heading">Dashboard</h1>
+      <p>Current rentals, vehicle availability, and maintenance.</p>
+    </div>
+    <button id="refresh-dashboard" type="button">Refresh</button>
+  </header>
+
+  <p id="dashboard-message" role="status" aria-live="polite"></p>
+  <p id="dashboard-as-of"></p>
+
+  <div class="dashboard-row">
+    <div class="dashboard-stat">
+      <h2 id="active-heading">Active rentals</h2>
+      <p class="dashboard-stat-value" id="summary-active">—</p>
+      <p>Picked up and not yet completed.
+         Settle returns on <a href="./payments.html">Payments &amp; Returns</a>.</p>
+    </div>
+    <div class="customer-table-wrap dashboard-table" tabindex="0"
+         role="region" aria-labelledby="active-heading">
+      <table class="inventory-table" aria-labelledby="active-heading">
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Customer</th>
+            <th scope="col">Vehicle</th>
+            <th scope="col">Pickup (UTC)</th>
+            <th scope="col">Due (UTC)</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody id="active-rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="dashboard-row">
+    <div class="dashboard-stat" data-kind="overdue">
+      <h2 id="overdue-heading">Overdue rentals</h2>
+      <p class="dashboard-stat-value" id="summary-overdue">—</p>
+      <p>Still active after their due time.</p>
+    </div>
+    <div class="customer-table-wrap dashboard-table" tabindex="0"
+         role="region" aria-labelledby="overdue-heading">
+      <table class="inventory-table" aria-labelledby="overdue-heading">
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Customer</th>
+            <th scope="col">Phone</th>
+            <th scope="col">Vehicle</th>
+            <th scope="col">Due (UTC)</th>
+            <th scope="col">Overdue by</th>
+          </tr>
+        </thead>
+        <tbody id="overdue-rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="dashboard-rings">
+    <div class="dashboard-ring-card">
+      <h2 id="available-heading">Available vehicles</h2>
+      <p>No active rental and no unfinished maintenance, by category.</p>
+      <div class="dashboard-ring-body">
+        <div class="dashboard-ring" id="available-ring"></div>
+        <ul class="dashboard-legend" id="available-legend"
+            aria-labelledby="available-heading"></ul>
+      </div>
+    </div>
+
+    <div class="dashboard-ring-card">
+      <h2 id="maintenance-heading">In maintenance</h2>
+      <p>Cannot be picked up until completed on the
+         <a href="./maintenance.html">Maintenance</a> page.</p>
+      <div class="dashboard-ring-body">
+        <div class="dashboard-ring" id="maintenance-ring"></div>
+        <ul class="dashboard-legend dashboard-maintenance-list"
+            id="maintenance-list" aria-labelledby="maintenance-heading"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+    </main>
+  </div>
+</body>
+</html>
