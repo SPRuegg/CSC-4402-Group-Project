@@ -99,3 +99,43 @@ Tests are grouped in `tests/`. To run a single module, use, for example,
 - `generate_data.py`: synthetic database generator.
 
 Run the application from the repository root as before with `python app.py`.
+
+
+## Performing test queries
+
+`sql/test_queries.sql` contains exactly five SELECT queries: rental details,
+active rentals with an overdue flag, charges/payments/balances, availability for
+a requested period, and maintenance history with vehicle details and costs.
+Amounts are integer cents. The runner opens the database read-only.
+
+From the repository root, activate the environment and create a fresh database:
+
+```sh
+python generate_data.py --db instance/query-sample.sqlite3 --seed 7
+python tests/test_queries.py --db instance/query-sample.sqlite3
+```
+
+The defaults use UTC reference time `2026-11-21 12:00:00` and requested period
+`2026-11-21 12:00:00` through `2026-11-30 17:00:00`. To reproduce the included
+`test_queries_sample_results.txt`, use the same seed and dependency versions,
+and redirect the runner's output:
+
+```sh
+python tests/test_queries.py --db instance/query-sample.sqlite3 > test_queries_sample_results.txt
+```
+
+Use a new database path or explicitly pass `--overwrite` to the generator when
+recreating an existing sample database. The runner also accepts
+`--reference_time`, `--pickup_date`, and `--dropoff_date`, quoted as UTC timestamps.
+For example:
+
+```sh
+python tests/test_queries.py --db instance/query-sample.sqlite3 --reference_time "2026-11-21 12:00:00" --pickup_date "2026-11-21 12:00:00" --dropoff_date "2026-11-30 17:00:00"
+```
+
+Before a return is recorded, query 3 reports the contracted-term quote. Once a
+return is recorded, it uses the later of the due time and return time, even
+while the rental awaits settlement. Query 4 follows the application's booking
+rules: adjacent intervals do not overlap, active rentals use their due time or
+a recorded later return, and unfinished maintenance blocks availability.
+Availability must still be rechecked at pickup.
