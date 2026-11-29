@@ -95,42 +95,30 @@ ORDER BY
     rental_id;
 
 
--- Vehicle Availability given time period
-SELECT
-    vehicle.*
-FROM vehicle
--- Find conflicting rentals and reservations
-WHERE NOT EXISTS 
-(
-    SELECT 1 
-    FROM rental
-    WHERE rental.vehicle_id = vehicle.vehicle_id
-    AND rental.status <> 'cancelled'
-        AND JULIANDAY(rental.pickup_at) < JULIANDAY(:DROPOFF_DATE)
-            AND ((rental.status = 'completed' 
-                AND JULIANDAY(rental.returned_at) >= JULIANDAY(:PICKUP_DATE)) 
-            OR (rental.status = 'active' 
-                AND JULIANDAY(rental.returned_at) 
-                IS NULL OR JULIANDAY(max(rental.due_at, rental.returned_at)) >= JULIANDAY(:PICKUP_DATE)) 
-            OR (rental.status = 'reserved' 
-                AND JULIANDAY(rental.due_at) > JULIANDAY(:PICKUP_DATE)))) 
-            AND NOT EXISTS 
-            (
-                SELECT 1 
-                FROM maintenance
-                WHERE maintenance.vehicle_id = vehicle.vehicle_id AND
-                (
-                    maintenance.completed_at IS NULL OR
-                    (
-                        JULIANDAY(JULIANDAY(maintenance.started_at) < JULIANDAY(:DROPOFF_DATE))
-                        AND JULIANDAY(JULIANDAY(maintenance.completed_at) > JULIANDAY(:PICKUP_DATE))
-                    )
-                )
-            )
-ORDER BY
-    vehicle.make,
-    vehicle.model,
-    vehicle.model_year;
+-- Vehicles available for the half-open interval [PICKUP_DATE, DROPOFF_DATE).
+-- Active rentals use their due time unless a later return is recorded.
+SELECT v.*
+FROM vehicle AS v
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM rental AS r
+    WHERE r.vehicle_id = v.vehicle_id
+      AND r.status <> 'cancelled'
+      AND r.pickup_at < :DROPOFF_DATE
+      AND CASE
+            WHEN r.status = 'completed' THEN r.returned_at
+            WHEN r.status = 'active' AND r.returned_at > r.due_at
+                THEN r.returned_at
+            ELSE r.due_at
+          END > :PICKUP_DATE
+)
+AND NOT EXISTS (
+    SELECT 1
+    FROM maintenance AS m
+    WHERE m.vehicle_id = v.vehicle_id
+      AND m.completed_at IS NULL
+)
+ORDER BY v.make, v.model, v.model_year, v.vehicle_id;
 
 
 -- Maintenance records Query
